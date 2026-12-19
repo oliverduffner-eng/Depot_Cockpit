@@ -40,7 +40,9 @@ jobs:
         run: |
           last=$(git log -1 --format=%cd --date=short -- data/market.json 2>/dev/null || true)
           today=$(date -u +%F)
-          if [ "$last" != "$today" ]; then
+          keys_new=$(python3 -c "import json;print(sorted(json.load(open('site/data/market.json'))['q']))")
+          keys_old=$(python3 -c "import json;print(sorted(json.load(open('data/market.json'))['q']))" 2>/dev/null || true)
+          if [ "$last" != "$today" ] || [ "$keys_new" != "$keys_old" ]; then
             mkdir -p data
             cp site/data/market.json data/market.json
             git config user.name "github-actions[bot]"

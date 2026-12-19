@@ -20,11 +20,25 @@ BUR
 RI.PA
 MC.PA
 TFF.PA
+META
+CEG
+VST
+CCJ
+MOON.V
+IDIA.SW
+INTU
+ISRG
+LHX
+SE
+TER
+UBER
+WOLF
 
 # ETFs
 VVMX.DE    # VanEck Global Mining
 G2X.DE     # VanEck Gold Miners
 GJGB.DE    # VanEck Junior Gold Miners
+VVSM.DE    # VanEck Semiconductor
 
 # Krypto
 BTC-EUR
