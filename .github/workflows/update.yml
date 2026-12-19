@@ -1,0 +1,67 @@
+name: Kurse aktualisieren
+
+on:
+  schedule:
+    # Werktags alle 30 Minuten von 08:00 bis 22:30 Uhr (MEZ). GitHub startet Zeitpläne oft mit Verzögerung.
+    - cron: "*/30 7-21 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", "config/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kurse
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Pakete installieren
+        run: pip install -r scripts/requirements.txt
+
+      - name: Kurse und Kennzahlen holen
+        run: python scripts/fetch.py
+
+      - name: Tagesstand sichern (einmal pro Tag, hält den Zeitplan aktiv)
+        run: |
+          last=$(git log -1 --format=%cd --date=short -- data/market.json 2>/dev/null || true)
+          today=$(date -u +%F)
+          if [ "$last" != "$today" ]; then
+            mkdir -p data
+            cp site/data/market.json data/market.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/market.json
+            git commit -m "Tagesstand $today [skip ci]" || exit 0
+            git push || echo "Push nicht möglich – Stand wird trotzdem veröffentlicht."
+          fi
+
+      - name: Seite verpacken
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,17 @@
+# Kürzel im Yahoo-Format, eins pro Zeile (oder mit Leerzeichen getrennt).
+# Das Repo ist öffentlich: hier stehen nur Kürzel, keine Stückzahlen oder Beträge.
+#
+# Beispiele:
+#   US-Börse:  GOOGL  AMZN  PEP  BRK-B
+#   Xetra:     SAP.DE  4GLD.DE (Xetra-Gold)  EUNL.DE (MSCI World)
+#   Paris:     MC.PA   London: BUR.L   Schweiz: NESN.SW   Toronto: BN.TO
+#
+# Indizes (S&P 500, DAX, Nasdaq 100), VIX, Gold, Silber und Wechselkurse
+# holt das Skript immer automatisch.
+#
+# Beispielwerte zum Start – ersetzen oder ergänzen:
+AAPL
+SAP.DE
+EUNL.DE
+4GLD.DE
+MC.PA
