@@ -48,6 +48,9 @@ SUFFIX_CUR = {
 
 
 def guess_cur(sym: str) -> str:
+    # Krypto im Yahoo-Format: BTC-EUR, ETH-USD
+    if "-" in sym and sym.rsplit("-", 1)[1] in ("EUR", "USD", "GBP", "CHF"):
+        return sym.rsplit("-", 1)[1]
     if sym.startswith("^") or sym.endswith("=F"):
         return "USD" if sym not in ("^GDAXI",) else "EUR"
     if "." in sym:

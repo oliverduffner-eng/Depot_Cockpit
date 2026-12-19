@@ -184,7 +184,7 @@ function num(s){
 const numIn=v=>ok(v)?String(v).replace('.',','):'';
 
 const SUF={DE:'EUR',F:'EUR',PA:'EUR',AS:'EUR',MI:'EUR',BR:'EUR',LS:'EUR',MC:'EUR',VI:'EUR',HE:'EUR',IR:'EUR',SG:'EUR',DU:'EUR',MU:'EUR',BE:'EUR',HM:'EUR',HA:'EUR',L:'GBX',IL:'USD',SW:'CHF',TO:'CAD',V:'CAD',CO:'DKK',ST:'SEK',OL:'NOK',HK:'HKD',T:'JPY',AX:'AUD'};
-const guessCur=sym=>{const m=/\.([A-Z]+)$/i.exec(sym||'');return m?(SUF[m[1].toUpperCase()]||'EUR'):'USD'};
+const guessCur=sym=>{const c=/-(EUR|USD|GBP|CHF)$/i.exec(sym||'');if(c)return c[1].toUpperCase();const m=/\.([A-Z]+)$/i.exec(sym||'');return m?(SUF[m[1].toUpperCase()]||'EUR'):'USD'};
 const CURS=['EUR','USD','CHF','GBP','GBX','CAD','DKK','SEK','NOK','JPY','HKD','AUD'];
 const TYPES=[['aktie','Aktie'],['etf','ETF'],['fonds','Fonds'],['gold','Gold-ETC'],['silver','Silber-ETC'],['anleihe','Anleihe'],['krypto','Krypto'],['sonst','Sonstiges']];
 const CLS={aktie:'Aktien',etf:'ETFs & Fonds',fonds:'ETFs & Fonds',gold:'Edelmetall',silver:'Edelmetall',anleihe:'Anleihen',krypto:'Krypto',sonst:'Sonstiges'};
@@ -354,7 +354,7 @@ ${S.depots.length?`<div class="grid2"><label>Ziel-Depot<select id="impdep">${S.d
 <details><summary>Oder Tabelle einfügen</summary><div style="display:grid;gap:8px"><textarea id="imptext" placeholder="Kopfzeile und Zeilen, getrennt durch Semikolon oder Tab"></textarea><div><button class="btn sm" data-act="imp-text">Einlesen</button></div></div></details>
 ${impPreview()}`:`<p><button class="btn" data-act="add-dep">Erst ein Depot anlegen</button></p>`}</div>
 <div class="box"><h3>Kürzel für Live-Kurse</h3>
-<p style="margin:0">GitHub holt Kurse nur für Kürzel, die in <code>config/symbols.txt</code> stehen. Format wie bei Yahoo: <code>GOOGL</code>, <code>SAP.DE</code>, <code>MC.PA</code>, <code>BUR.L</code>, <code>4GLD.DE</code>.</p>
+<p style="margin:0">GitHub holt Kurse nur für Kürzel, die in <code>config/symbols.txt</code> stehen. Format wie bei Yahoo: <code>GOOGL</code>, <code>SAP.DE</code>, <code>MC.PA</code>, <code>BUR.L</code>, <code>4GLD.DE</code>, Krypto <code>BTC-EUR</code>.</p>
 ${add.length?`<p style="margin:0"><b>Noch eintragen:</b> ${esc(add.join(', '))}</p><div class="tools"><button class="btn sm" data-act="copy-syms">Diese Kürzel kopieren</button>${REPO?`<a class="btn sm pri" href="https://github.com/${esc(REPO)}/edit/main/config/symbols.txt">symbols.txt bearbeiten</a>`:''}</div><p class="mut" style="margin:0;font-size:14px">Kopieren, in GitHub ans Ende der Datei einfügen, „Commit changes“. Nach etwa zwei Minuten sind die Kurse da.</p>`:'<p class="mut" style="margin:0">Alle Kürzel deiner Positionen und der Watchlist sind abgedeckt.</p>'}
 ${bad.length?`<p class="err">Keine Daten bei Yahoo für: ${esc(bad.join(', '))}. Schreibweise prüfen (z. B. Endung .DE für Xetra).</p>`:''}
 <p class="mut" style="margin:0;font-size:14px">${esc(stand())}.${REPO?` <a href="https://github.com/${esc(REPO)}/actions/workflows/update.yml">Läufe auf GitHub ansehen oder sofort starten</a>.`:''}</p></div>
@@ -453,7 +453,17 @@ async function readFile(f){const buf=await f.arrayBuffer();try{return new TextDe
 /* ---------- Toast & Klicks ---------- */
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo&&hist.length?'<button type="button" data-act="undo">Rückgängig</button>':''}`;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>{t.hidden=true},6000)}
 async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);toast(okMsg)}catch(e){const ta=$('#restore');if(ta){ta.closest('details')&&(ta.closest('details').open=true);ta.value=txt;ta.focus();ta.select()}toast('Kopieren nicht erlaubt – Text ist markiert, bitte selbst kopieren.')}}
-function restoreFrom(txt){try{const o=JSON.parse(txt);const s=norm(o.s||o);ensureOwn();mutate(()=>{S=s},'Sicherung eingespielt')}catch(err){toast('Das ist keine gültige Sicherung.')}}
+function mergeIn(s){const n={...S,depots:S.depots.map(d=>({...d})),pos:[...S.pos],watch:[...S.watch],metals:[...S.metals]};let nd=0,np=0;
+  for(const d of s.depots){const ex=n.depots.find(x=>x.name.trim().toLowerCase()===String(d.name||'').trim().toLowerCase());const id=ex?ex.id:uid();
+    if(ex){ex.cash=d.cash;n.pos=n.pos.filter(p=>p.depot!==id)}else{n.depots.push({...d,id});nd++}
+    for(const p of s.pos.filter(p=>p.depot===d.id)){const old=S.pos.find(o=>o.depot===id&&((p.isin&&o.isin===p.isin)||o.name===p.name));n.pos.push({...p,id:uid(),depot:id,...(old?{stop:old.stop??p.stop,target:old.target??p.target,cost:ok(p.cost)?p.cost:old.cost}:{})});np++}}
+  const key=x=>(x.sym||x.name||'').toLowerCase();for(const w of s.watch)if(!n.watch.some(x=>key(x)===key(w)))n.watch.push({...w,id:uid()});
+  for(const m of s.metals)if(!n.metals.some(x=>x.name===m.name&&x.metal===m.metal))n.metals.push({...m,id:uid()});
+  return{n,nd,np}}
+function restoreFrom(txt){let s;try{const o=JSON.parse(txt);s=norm(o.s||o)}catch(err){toast('Das ist keine gültige Sicherung.');return}
+  if(sample||(!S.depots.length&&!S.watch.length&&!S.metals.length)){ensureOwn();mutate(()=>{S=s},'Eingespielt: '+s.depots.map(d=>d.name).join(', '));return}
+  openForm({title:'Datei einspielen',val:{mode:'merge'},fields:[{k:'mode',l:'Was soll passieren?',t:'sel',wide:1,o:[['merge','Ergänzen: Depots aus der Datei hinzufügen oder aktualisieren'],['replace','Alles ersetzen durch den Inhalt der Datei']],h:'Beim Ergänzen bleiben deine anderen Depots, Stops und Ziele erhalten.'}],
+    onSave:o=>{if(o.mode==='replace')mutate(()=>{S=s},'Alles ersetzt');else{const r=mergeIn(s);mutate(()=>{S=r.n},`Ergänzt: ${s.depots.map(d=>d.name).join(', ')} (${r.np} Positionen)`)}}})}
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]');
   if(!a){const r=e.target.closest('[data-edit]');if(r)editRow(r);return}
   const act=a.dataset.act,id=a.dataset.id;
