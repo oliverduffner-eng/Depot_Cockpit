@@ -35,9 +35,9 @@ UBER
 WOLF
 
 # ETFs
-VVMX.DE    # VanEck Global Mining
+GDIG.L     # VanEck Global Mining (London, USD)
 G2X.DE     # VanEck Gold Miners
-GJGB.DE    # VanEck Junior Gold Miners
+GJGB.L     # VanEck Junior Gold Miners (London, USD)
 VVSM.DE    # VanEck Semiconductor
 
 # Krypto
@@ -46,6 +46,6 @@ ETH-EUR
 SOL-EUR
 ADA-EUR
 AVAX-EUR
-SUI20947-EUR
+SUI20947-USD
 DOGE-EUR
 LINK-EUR
