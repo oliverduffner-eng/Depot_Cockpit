@@ -349,7 +349,7 @@ ${S.metals.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stüc
 function vDaten(){const dep=imp.dep||(S.depots[0]?.id||'');const miss=missingSyms(),bad=miss.filter(s=>MD.missing.includes(s)),add=miss.filter(s=>!MD.missing.includes(s));let saved='';try{saved=localStorage.getItem('dc_saved')||''}catch(e){}
   return `<section class="wrap sec"><h2>Daten</h2>
 <div class="box"><h3>Bestand per CSV importieren</h3>
-<p class="mut" style="margin:0">Depotübersicht als CSV aus Comdirect, Smartbroker+ oder einem anderen Broker exportieren und hochladen. Erkannt werden Spalten wie Bezeichnung, ISIN, Stück, Kurs, Wert/Kurswert, Währung und Einstandswert.</p>
+<p class="mut" style="margin:0">Depotübersicht als CSV aus Comdirect, Smartbroker+ oder einem anderen Broker hochladen. Bei Trade Republic geht der Transaktionsexport: daraus werden Bestand, Einstand und Kontostand berechnet. Erkannt werden Spalten wie Bezeichnung, ISIN, Stück, Kurs, Wert/Kurswert, Währung und Einstandswert.</p>
 ${S.depots.length?`<div class="grid2"><label>Ziel-Depot<select id="impdep">${S.depots.map(d=>`<option value="${esc(d.id)}" ${d.id===dep?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label>CSV-Datei<input type="file" id="impfile" accept=".csv,.txt,text/csv,text/plain"></label></div>
 <details><summary>Oder Tabelle einfügen</summary><div style="display:grid;gap:8px"><textarea id="imptext" placeholder="Kopfzeile und Zeilen, getrennt durch Semikolon oder Tab"></textarea><div><button class="btn sm" data-act="imp-text">Einlesen</button></div></div></details>
 ${impPreview()}`:`<p><button class="btn" data-act="add-dep">Erst ein Depot anlegen</button></p>`}</div>
@@ -366,7 +366,7 @@ ${bad.length?`<p class="err">Keine Daten bei Yahoo für: ${esc(bad.join(', '))}.
 <details><summary>Text einfügen statt Datei</summary><div style="display:grid;gap:8px"><textarea id="restore" placeholder="Gesicherten Text hier einfügen"></textarea><div><button class="btn sm ghost" data-act="restore">Einspielen</button></div></div></details></div>
 </section>`}
 function impPreview(){if(imp.err)return `<p class="err">${esc(imp.err)}</p>`;if(!imp.rows)return '';const dn=depName(imp.dep||S.depots[0]?.id);
-  return `<div style="display:grid;gap:10px"><b>${imp.rows.length} Positionen erkannt${imp.src?' aus '+esc(imp.src):''}</b><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>ISIN</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">Einstand</th></tr></thead><tbody>${imp.rows.slice(0,50).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.isin)}</td><td class="n">${fmt(r.qty,qd(r.qty))}</td><td class="n">${fmt(r.price)} ${esc(r.cur||'')}</td><td class="n">${fmt(r.value)}</td><td class="n">${fmt(r.cost)}</td></tr>`).join('')}</tbody></table></div>
+  return `<div style="display:grid;gap:10px"><b>${imp.rows.length} Positionen erkannt${imp.src?' aus '+esc(imp.src):''}</b>${imp.trx?`<span>Trade-Republic-Transaktionen bis ${esc(dDE(imp.asOf))} · Kontostand <b>${eur(imp.cash,2)}</b> · Einstand gesamt <b>${eur(imp.rows.reduce((a,r)=>a+(r.cost||0),0))}</b>. Kurse kommen live über die Kürzel.</span>`:''}<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>ISIN</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">Einstand</th></tr></thead><tbody>${imp.rows.slice(0,50).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.isin)}</td><td class="n">${fmt(r.qty,qd(r.qty))}</td><td class="n">${fmt(r.price)} ${esc(r.cur||'')}</td><td class="n">${fmt(r.value)}</td><td class="n">${fmt(r.cost)}</td></tr>`).join('')}</tbody></table></div>
 <div class="radio"><label><input type="radio" name="impmode" value="replace" ${imp.mode==='replace'?'checked':''}>Bestand von ${esc(dn)} ersetzen</label><label><input type="radio" name="impmode" value="merge" ${imp.mode==='merge'?'checked':''}>Nur ergänzen und aktualisieren</label></div>
 <small class="mut">Kürzel, Stops und Ziele bleiben bei gleicher ISIN erhalten.</small><div class="tools"><button class="btn pri" data-act="imp-apply">In ${esc(dn)} übernehmen</button><button class="btn ghost" data-act="imp-cancel">Verwerfen</button></div></div>`}
 
@@ -428,7 +428,21 @@ function splitCSV(text){const lines=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,
   for(const d of [';','\t',',']){const c=lines.slice(0,40).reduce((a,l)=>a+parseLine(l,d).length-1,0);if(c>bc){bc=c;best=d}}return lines.map(l=>parseLine(l,best))}
 const ROLE=[['isin',/^isin/],['wkn',/^wkn/],['qty',/^(stück|stk|anzahl|menge|bestand|nominal|quantity|shares|units)/],['buyPx',/(einstandskurs|kaufkurs|durchschn|ø|einstand je|kaufpreis je|einstandspreis|avg)/],['cost',/(einstandswert|einstand gesamt|kaufwert|^einstand|investiert|kaufsumme|anschaffung)/],['cur',/(währung|whg|currency)/],['price',/(marktkurs|aktueller kurs|akt\.? ?kurs|kurs aktuell|letzter kurs|schlusskurs|^kurs$|^kurs[ (]|^preis|^price)/],['name',/(bezeichnung|wertpapier|^name|titel|instrument|produkt|beschreibung)/],['value',/(kurswert|marktwert|^wert|aktueller wert|depotwert|^value|gesamtwert|positionswert)/]];
 function mapHeader(r){const m={};r.forEach((c,i)=>{const h=String(c||'').toLowerCase().replace(/\s+/g,' ').trim();if(!h)return;for(const [k,re] of ROLE){if(m[k]==null&&re.test(h)){m[k]=i;break}}});return m}
+function parseTRX(rows){const H=rows[0].map(x=>String(x).trim().toLowerCase()),ix=k=>H.indexOf(k),g=(r,k)=>r[ix(k)]??'',f=x=>{const v=parseFloat(x);return isFinite(v)?v:0};
+  const P=new Map(),pend={};let cash=0,last='';
+  for(const r of rows.slice(1)){cash+=f(g(r,'amount'))+f(g(r,'fee'))+f(g(r,'tax'));if(g(r,'date')>last)last=g(r,'date');const sym=g(r,'symbol');if(!sym)continue;
+    const t=g(r,'type'),cat=g(r,'category'),sh=f(g(r,'shares')),amt=f(g(r,'amount')),fee=f(g(r,'fee'));const h=P.get(sym)||{sh:0,cost:0,name:'',cls:''};P.set(sym,h);if(g(r,'name'))h.name=g(r,'name');if(g(r,'asset_class'))h.cls=g(r,'asset_class');
+    if(cat==='TRADING'){if(t==='BUY'){h.sh+=sh;h.cost+=-amt-fee}else if(t==='SELL'){const q=Math.abs(sh);if(h.sh>1e-12)h.cost-=h.cost*Math.min(q/h.sh,1);h.sh-=q}else if(t==='SELL_CANCELLED')h.sh+=Math.abs(sh)}
+    else if(cat==='CORPORATE_ACTION'){const key=g(r,'date').slice(0,7)+t;
+      if((t==='MERGER'||t==='EXCHANGE')&&sh<0){const c=h.sh>1e-12?h.cost*Math.min(-sh/h.sh,1):0;pend[key]=c;h.cost-=c;h.sh+=sh}
+      else if(t==='MERGER'||t==='EXCHANGE'){h.sh+=sh;h.cost+=pend[key]||0;delete pend[key]}
+      else if(t==='WRITE_OFF'||t==='SETTLEMENT_CASH_INTERMEDIATE_SHARES'){h.sh+=sh;if(h.sh<1e-9)h.cost=0}
+      else h.sh+=sh}}
+  const out=[];for(const [sym,h] of P){if(h.sh<=1e-6)continue;const isin=/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(sym)?sym:'',cr=h.cls==='CRYPTO';
+    out.push({name:h.name||sym,isin,qty:+h.sh.toFixed(6),price:null,value:null,cur:null,cost:+h.cost.toFixed(2),sym:cr?(sym==='SUI'?'SUI20947-USD':sym+'-EUR'):'',type:cr?'krypto':h.cls==='FUND'?'etf':'aktie'})}
+  out.sort((a,b)=>b.cost-a.cost);return out.length?{rows:out,cash:+cash.toFixed(2),asOf:last,trx:true}:{err:'Im Transaktionsexport wurden keine offenen Positionen gefunden.'}}
 function parseImport(text){const rows=splitCSV(text);let hi=-1,map=null;
+  if(rows.length&&rows[0].some(x=>/^transaction_id$/i.test(String(x).trim()))&&rows[0].some(x=>/^shares$/i.test(String(x).trim())))return parseTRX(rows);
   for(let i=0;i<Math.min(rows.length,60);i++){const m=mapHeader(rows[i]);if(m.qty!=null&&(m.name!=null||m.isin!=null)){hi=i;map=m;break}}
   if(hi<0)return{err:'Keine Kopfzeile mit Stückzahl und Name oder ISIN gefunden. Erwartet werden Spalten wie „Bezeichnung“, „ISIN“, „Stück“.'};
   const out=[];for(const r of rows.slice(hi+1)){const g=k=>map[k]!=null?r[map[k]]:undefined;const qty=num(g('qty'));const name=String(g('name')||'').trim();const isin=String(g('isin')||'').trim().toUpperCase();
@@ -440,13 +454,13 @@ function guessType(n){n=n||'';if(/xetra-gold|euwax gold|gold.*(etc|physical|bull
 function applyImport(){const depId=imp.dep||S.depots[0]?.id;const rows=imp.rows;if(!rows||!depId)return;const mode=imp.mode;
   mutate(()=>{const old=S.pos.filter(p=>p.depot===depId),keep=S.pos.filter(p=>p.depot!==depId),used=new Set(),T=today();
     const next=rows.map(r=>{const m=old.find(p=>!used.has(p.id)&&((r.isin&&p.isin===r.isin)||(!r.isin&&(p.name||'').toLowerCase()===r.name.toLowerCase())));if(m)used.add(m.id);
-      const p=m?{...m}:{id:uid(),depot:depId,name:r.name,isin:r.isin,sym:'',cur:(r.cur&&ok(r.price)&&!ok(r.value))?r.cur:'EUR',type:guessType(r.name),stop:null,target:null};
+      const p=m?{...m}:{id:uid(),depot:depId,name:r.name,isin:r.isin,sym:r.sym||'',cur:(r.cur&&ok(r.price)&&!ok(r.value))?r.cur:'EUR',type:r.type||guessType(r.name),stop:null,target:null};if(m&&!m.sym&&r.sym)p.sym=r.sym;
       p.qty=r.qty;if(ok(r.cost))p.cost=r.cost;const pc=p.cur||'EUR';
       if(ok(r.price)&&r.cur&&r.cur===pc){p.px=r.price;p.pxD=T}
       else if(ok(r.value)){const ve=r.value/r.qty,rr=rate(pc);if(pc==='EUR'){p.px=ve;p.pxD=T}else if(ok(rr)){p.px=ve/rr;p.pxD=T}else if(!p.sym){p.px=ve;p.cur='EUR';p.pxD=T}}
       else if(ok(r.price)&&!r.cur&&pc==='EUR'){p.px=r.price;p.pxD=T}
       return p});
-    S.pos=[...keep,...(mode==='merge'?old.filter(p=>!used.has(p.id)):[]),...next]},`${rows.length} Positionen in ${depName(depId)} übernommen`);
+    S.pos=[...keep,...(mode==='merge'?old.filter(p=>!used.has(p.id)):[]),...next];if(ok(imp.cash)){const dd=S.depots.find(x=>x.id===depId);if(dd)dd.cash=imp.cash}},`${rows.length} Positionen in ${depName(depId)} übernommen`);
   imp={dep:depId,rows:null,err:null,mode:'replace',src:''};render(true)}
 async function readFile(f){const buf=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
 
@@ -478,7 +492,7 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   else if(act==='add-dep'){ensureOwn();depForm()}
   else if(act==='edit-dep'){if(sample){toast('Beispieldaten sind nicht bearbeitbar.');return}depForm(S.depots.find(d=>d.id===id))}
   else if(act==='imp-for'){if(id)imp.dep=id}
-  else if(act==='imp-text'){const t=$('#imptext')?.value||'';imp.dep=$('#impdep')?.value||imp.dep;const r=parseImport(t);imp.rows=r.rows||null;imp.err=r.err||null;imp.src='eingefügtem Text';render(true)}
+  else if(act==='imp-text'){const t=$('#imptext')?.value||'';imp.dep=$('#impdep')?.value||imp.dep;const r=parseImport(t);imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.src='eingefügtem Text';render(true)}
   else if(act==='imp-apply'){ensureOwn();if(!needDep())return;imp.dep=$('#impdep')?.value||imp.dep;imp.mode=document.querySelector('input[name=impmode]:checked')?.value||'replace';applyImport()}
   else if(act==='imp-cancel'){imp.rows=null;imp.err=null;render(true)}
   else if(act==='copy-syms'){copy(missingSyms().filter(s=>!MD.missing.includes(s)).join('\n'),'Kürzel kopiert.')}
@@ -491,7 +505,7 @@ function editRow(r){if(sample){toast('Beispieldaten sind nicht bearbeitbar. Oben
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[data-edit]'))editRow(e.target)});
 document.addEventListener('input',e=>{if(e.target.id==='pfilter'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#ptab tbody tr').forEach(tr=>{tr.style.display=!q||tr.dataset.f.includes(q)?'':'none'})}});
 document.addEventListener('change',async e=>{const t=e.target;
-  if(t.id==='impfile'&&t.files?.[0]){const f=t.files[0];imp.dep=$('#impdep')?.value||imp.dep;try{const txt=await readFile(f);const r=parseImport(txt);imp.rows=r.rows||null;imp.err=r.err||null;imp.src=f.name}catch(err){imp.err='Datei konnte nicht gelesen werden.'}render(true)}
+  if(t.id==='impfile'&&t.files?.[0]){const f=t.files[0];imp.dep=$('#impdep')?.value||imp.dep;try{const txt=await readFile(f);const r=parseImport(txt);imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.src=f.name}catch(err){imp.err='Datei konnte nicht gelesen werden.'}render(true)}
   else if(t.id==='restfile'&&t.files?.[0]){try{restoreFrom(await t.files[0].text())}catch(err){toast('Datei konnte nicht gelesen werden.')}}
   else if(t.id==='impdep'){imp.dep=t.value}
   else if(t.name==='impmode'){imp.mode=t.value}});
