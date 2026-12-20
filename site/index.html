@@ -8,31 +8,40 @@
 <title>Depot-Cockpit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%23b8f5d0' stroke='%230b0b0b' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1f1);--mut:light-dark(#5d6266,#a2a7aa);--line:light-dark(#e4e4e2,#272727);--card:light-dark(#f5f5f3,#151515);--mint:#b8f5d0;--field:light-dark(#b8f5d0,#121212);--fink:light-dark(#0b0b0b,#b8f5d0);--up:light-dark(#0a7040,#86e3ad);--dn:light-dark(#b1261c,#ff8d82);--amb:light-dark(#8a5a00,#ffd27a)}
+:root{--D:#3A1D12;--L:#F3E4D0;--A:#19D3E6;--Ai:#3A1D12;--At:#0B8C9C;--disp:Anton;--dw:400;--hs:1}
+html[data-skin=galerie]{--D:#2A2A2A;--L:#C0C0C0;--Lb:#EDEDED;--A:#F00A0A;--Ai:#fff;--At:#D00808;--disp:'Instrument Serif';--hs:1.18}
+html[data-skin=natur]{--D:#5A3E2B;--L:#F4ECE1;--A:#FF8A00;--Ai:#2B1D12;--At:#C26400;--B2:#87A96B;--disp:'Instrument Serif';--hs:1.18}
+html[data-skin=nacht]{--D:#050505;--L:#EDE9F6;--A:#00E5FF;--Ai:#050505;--At:#00E5FF;--Fd:#3B0A6B;--disp:'Instrument Serif';--hs:1.18}
+html[data-skin=anchovy]{--D:#3D2B2E;--L:#F8DE8D;--Lb:#FBF2D6;--A:#98B4D4;--Ai:#3D2B2E;--At:#46689A;--disp:'Instrument Serif';--hs:1.18}
+html[data-skin=klassik]{--D:#0B0B0B;--L:#FFFFFF;--A:#B8F5D0;--Ai:#0B0B0B;--At:#0A7040;--disp:'Space Grotesk';--dw:700;--hs:1}
+:root{color-scheme:light;--bg:var(--Lb,var(--L));--ink:var(--D);--field:var(--D);--fink:var(--L);--mint:var(--A);--acc2:var(--B2,var(--A));--up:#1E7A48;--dn:#B3261E;--amb:#8A5A00;--mut:color-mix(in srgb,var(--ink) 62%,var(--bg));--line:color-mix(in srgb,var(--ink) 14%,var(--bg));--card:color-mix(in srgb,var(--ink) 5%,var(--bg))}
+html.dk{color-scheme:dark;--bg:var(--D);--ink:var(--L);--field:var(--Fd,color-mix(in srgb,var(--L) 10%,var(--D)));--fink:var(--L);--At:var(--A);--up:#7FDCA6;--dn:#FF8A80;--amb:#FFD27A}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.big{font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1,h2,h3,.big{font-family:var(--disp),Inter,sans-serif;font-weight:var(--dw,400);line-height:1.05;margin:0;letter-spacing:-.005em}
+h1 em,h2 em,h3 em,.lab em{font-style:italic;color:var(--At)}.field em{color:var(--A)}
 button,input,select,textarea{font:inherit;color:inherit}
 .scroll{overflow-x:auto}html{scroll-padding-top:120px}
 .up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
 a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+</style><script>try{const h=document.documentElement,sk=localStorage.getItem('dc_skin')||'loft',m=localStorage.getItem('dc_mode')||'auto';h.dataset.skin=sk;h.classList.toggle('dk',sk==='nacht'||m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){document.documentElement.dataset.skin='loft'}</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <style>
 .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .top .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{font:700 20px/1 'Space Grotesk',sans-serif;margin-right:auto;display:flex;align-items:center;gap:8px}
-.brand i{width:14px;height:14px;border-radius:4px;background:var(--mint);border:1.5px solid var(--ink)}
+.brand{font:var(--dw,400) 24px/1 var(--disp),sans-serif;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand i{width:14px;height:14px;border-radius:4px;background:var(--A);box-shadow:5px 5px 0 var(--field)}
+.acts{display:flex;gap:8px;align-items:center}
 nav{display:flex;gap:4px;overflow-x:auto;order:3;flex-basis:100%;scrollbar-width:none}
 nav a{flex:none;padding:8px 12px;border-radius:99px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
-@media(min-width:900px){nav{order:0;flex-basis:auto}.brand{margin-right:12px}.top .in>.btn{margin-left:auto}}
+@media(min-width:900px){nav{order:0;flex-basis:auto}.brand{margin-right:12px}.acts{margin-left:auto}}
 .btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
-.btn.pri{background:var(--ink);color:var(--bg)}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.ghost{border-color:var(--line)}
+.btn.pri{background:var(--A);color:var(--Ai);border-color:var(--A)}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.ghost{border-color:var(--line)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 input,select,textarea{min-height:44px;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
 textarea{min-height:110px}
@@ -43,16 +52,16 @@ label small{font-weight:400}
 .banner{background:var(--ink);color:var(--bg)}.banner .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}
 .banner .btn{color:var(--bg);border-color:var(--bg)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-.sec{padding:28px 16px 8px}.sec>h2{font-size:26px;margin-bottom:14px}
-.sec-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.sec-h h2{font-size:26px;margin-right:auto}
-.hint{background:var(--card);border-left:4px solid var(--ink);padding:10px 12px;border-radius:6px;margin:0 0 14px;font-size:15px}
+.sec{padding:28px 16px 8px}.sec>h2{font-size:calc(28px*var(--hs));margin-bottom:14px}
+.sec-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.sec-h h2{font-size:calc(28px*var(--hs));margin-right:auto}
+.hint{background:var(--card);border-left:4px solid var(--A);padding:10px 12px;border-radius:6px;margin:0 0 14px;font-size:15px}
 </style>
 <header class="top"><div class="in">
 <div class="brand"><i></i>Depot-Cockpit</div>
 <nav aria-label="Bereiche">
 <a href="#uebersicht">Übersicht</a><a href="#depots">Depots</a><a href="#ertraege">Erträge</a><a href="#markt">Markt</a><a href="#watchlist">Watchlist</a><a href="#edelmetall">Edelmetall</a><a href="#daten">Daten</a>
 </nav>
-<button class="btn pri sm" data-act="reload">Kurse laden</button>
+<div class="acts"><a class="btn sm ghost" href="#design">Farben</a><button class="btn pri sm" data-act="reload">Kurse laden</button></div>
 </div></header>
 <div id="banner"></div>
 
@@ -61,7 +70,7 @@ label small{font-weight:400}
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
 .field{background:var(--field);color:var(--fink);padding:36px max(16px,calc((100vw - 1240px)/2 + 16px)) 32px;display:flex;flex-direction:column;gap:10px;min-height:340px}
 @media(max-width:820px){.field{padding:28px 16px;min-height:0}}
-.field .lab{margin:0;font-weight:600;font-size:15px}
+.field .lab{margin:0;font:var(--dw,400) calc(24px*var(--hs))/1.1 var(--disp),Inter,sans-serif}
 .big{font-size:clamp(40px,7vw,64px);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .field .up,.field .dn{color:inherit;font-weight:600}
 .kv{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-width:440px}
@@ -74,7 +83,7 @@ label small{font-weight:400}
 .bars{display:grid;gap:10px}
 .br{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.2em;gap:4px 10px;align-items:center;font-size:15px}
 .br .b{height:12px;background:var(--line);border-radius:3px;overflow:hidden}.br .b i{display:block;height:100%;background:var(--ink)}
-.br.m .b i{background:var(--mint);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.br.m .b i{background:var(--A)}
 .br b{text-align:right;font-variant-numeric:tabular-nums}.br small{grid-column:2/4;color:var(--mut);font-size:13px;margin-top:-4px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:13px;color:var(--mut);font-weight:600}
@@ -83,7 +92,7 @@ td small{display:block;color:var(--mut);font-size:13px}
 .n{text-align:right;white-space:nowrap}
 tr[data-edit]{cursor:pointer}tr[data-edit]:hover td{background:var(--card)}
 .pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1.5px solid var(--line);white-space:nowrap;margin:2px 4px 2px 0}
-.pill.buy{background:var(--mint);color:#0b0b0b;border-color:#0b0b0b}.pill.near{border-color:var(--ink)}.pill.dn{background:var(--dn);color:var(--bg);border-color:transparent}.pill.hi{background:var(--ink);color:var(--bg);border-color:transparent}
+.pill.buy{background:var(--A);color:var(--Ai);border-color:var(--A)}.pill.near{border-color:var(--ink)}.pill.dn{background:var(--dn);color:var(--bg);border-color:transparent}.pill.hi{background:var(--ink);color:var(--bg);border-color:transparent}
 .sig{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .sig li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:10px 12px;background:var(--card);border-radius:10px}
 .sig small{color:var(--mut)}
@@ -95,26 +104,32 @@ tr[data-edit]{cursor:pointer}tr[data-edit]:hover td{background:var(--card)}
 <main id="view"><section class="hero"><div class="field"><p class="lab">Gesamtvermögen</p><div class="big">…</div><p>Lade Depot-Cockpit</p></div><div class="side"></div></section></main>
 
 <style>
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px}
+.skin{display:grid;gap:8px;text-align:left;background:var(--card);border:2px solid transparent;border-radius:16px;padding:12px;cursor:pointer;color:var(--ink)}
+.skin[aria-pressed=true]{border-color:var(--A)}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sw span{border-radius:10px;min-height:96px;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:inset 0 0 0 1px rgb(0 0 0/.08)}
+.sw b{font:500 14px/1.2 Inter,sans-serif}.sw small{font:12px ui-monospace,monospace;opacity:.85}
+.skin .nm{font-size:28px;line-height:1}.skin .nm i{font:600 12px Inter,sans-serif;font-style:normal;background:var(--A);color:var(--Ai);padding:2px 8px;border-radius:99px;vertical-align:middle}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .chip{min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin-bottom:16px}
 .stat{background:var(--card);border-radius:12px;padding:14px}
-.stat span{display:block;font-size:13px;color:var(--mut);font-weight:600}.stat b{font:700 24px/1.15 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
-.stat.m{background:var(--mint);color:#0b0b0b}.stat.m span{color:#0b0b0b;opacity:.7}
+.stat span{display:block;font-size:13px;color:var(--mut);font-weight:600}.stat b{font:var(--dw,400) calc(24px*var(--hs)) /1.15 var(--disp),sans-serif;font-variant-numeric:tabular-nums}
+.stat.m{background:var(--field);color:var(--fink)}.stat.m span{color:var(--fink);opacity:.75}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .tools input{max-width:280px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
 .card{background:var(--card);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start}
 .card h3{font-size:20px}.card .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.card .px{font:700 26px/1.1 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.card .px{font:var(--dw,400) calc(28px*var(--hs))/1.1 var(--disp),sans-serif;font-variant-numeric:tabular-nums}
 .mx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mx div{font-size:13px;color:var(--mut)}.mx b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
 .rg{position:relative;height:34px;margin:6px 0 18px}
 .rg .t{position:absolute;left:0;right:0;top:14px;height:6px;background:var(--line);border-radius:3px}
 .rg .r52{position:absolute;top:14px;height:6px;background:color-mix(in srgb,var(--ink) 35%,transparent);border-radius:3px}
 .rg .mk{position:absolute;top:6px;width:3px;height:22px;transform:translateX(-50%);background:var(--ink)}
-.rg .mk.e{background:var(--mint);width:8px;border:1.5px solid #0b0b0b;border-radius:2px}.rg .mk.s{background:var(--dn)}.rg .mk.z{background:var(--up)}
+.rg .mk.e{background:var(--A);width:8px;border:1.5px solid var(--ink);border-radius:2px}.rg .mk.s{background:var(--dn)}.rg .mk.z{background:var(--up)}
 .rg .p{position:absolute;top:9px;width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);transform:translateX(-50%)}
 .rg .lb{position:absolute;top:30px;font-size:12px;color:var(--mut);white-space:nowrap}
 .leg{font-size:13px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
@@ -272,19 +287,19 @@ function missHint(){const m=missingSyms();return m.length?`<p class="hint">${m.l
 /* ---------- Ansichten ---------- */
 function vOver(){const c=calc(),T=c.total,sig=signals(),con=consolidated();
 return `<section class="hero"><div class="field">
-<p class="lab">Gesamtvermögen</p><div class="big">${eur(T)}</div>
+<p class="lab">Dein <em>Gesamtvermögen</em></p><div class="big">${eur(T)}</div>
 <p class="${cls(c.gv)}">Gewinn/Verlust ${eur(c.gv)} · ${pct(c.cost?c.gv/c.cost:null)}</p>
 <ul class="kv"><li><span>Depots (${S.depots.length})</span><b>${eur(c.dep)}</b></li><li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${c.oth?`<li><span>Weitere Vermögenswerte</span><b>${eur(c.oth)}</b></li>`:''}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}<li><span>Edelmetall gesamt inkl. ETCs</span><b>${eur(c.metal)}</b></li></ul>
 <p class="stand">${esc(stand())}${c.noPx?` · ${c.noPx} Position${c.noPx>1?'en':''} ohne Kurs`:''}</p></div>
-<div class="side"><h2>Aufteilung</h2>${bars(c.byCls,T,['Edelmetall'])}
+<div class="side"><h2><em>Aufteilung</em></h2>${bars(c.byCls,T,['Edelmetall'])}
 <h3><span>Edelmetallquote</span><span>${pctU(T?c.metal/T:null)}</span></h3>
 ${bars({'Gold physisch':c.physG,'Gold-ETC':c.etcG,'Silber physisch':c.physS,'Silber-ETC':c.etcS},T,['Gold physisch','Gold-ETC','Silber physisch','Silber-ETC'])}</div></section>
-<section class="wrap sec"><div class="sec-h"><h2>Weitere Vermögenswerte</h2><button class="btn sm pri" data-act="add-other">+ Vermögenswert</button></div>
+<section class="wrap sec"><div class="sec-h"><h2>Weitere <em>Vermögenswerte</em></h2><button class="btn sm pri" data-act="add-other">+ Vermögenswert</button></div>
 ${(S.other||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Bezeichnung</th><th>Art</th><th class="n">Wert</th><th class="n">Stand</th></tr></thead><tbody>${S.other.map(o=>`<tr data-edit="other" data-id="${esc(o.id)}" tabindex="0"><td><b>${esc(o.name)}</b></td><td>${esc((OCATS.find(x=>x[0]===o.cat)||['','Sonstiges'])[1])}</td><td class="n ${o.cat==='kredit'?'dn':''}"><b>${o.cat==='kredit'?'−':''}${eur(num(o.value))}</b></td><td class="n">${dDE(o.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Girokonto, Tagesgeld, Bausparvertrag, Altersvorsorge, Immobilie, Auto oder Kredite – alles, was nicht im Depot liegt.</p>'}</section>
-<section class="wrap sec"><h2>Signale</h2>${sig.length?`<ul class="sig">${sig.join('')}</ul>`:'<p class="empty">Keine Auffälligkeiten bei Stops, Zielen, Einstiegsmarken und 200-Tage-Linie.</p>'}</section>
-<section class="wrap sec"><div class="sec-h"><h2>Alle Positionen</h2><span class="mut">zusammengeführt über alle Depots</span></div>
+<section class="wrap sec"><h2>Aktuelle <em>Signale</em></h2>${sig.length?`<ul class="sig">${sig.join('')}</ul>`:'<p class="empty">Keine Auffälligkeiten bei Stops, Zielen, Einstiegsmarken und 200-Tage-Linie.</p>'}</section>
+<section class="wrap sec"><div class="sec-h"><h2>Alle <em>Positionen</em></h2><span class="mut">zusammengeführt über alle Depots</span></div>
 ${con.length?`<div class="scroll"><table class="stack"><thead><tr><th>Position</th><th class="n">Stück</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Trend</th></tr></thead><tbody>${con.map(e=>{const g=e.hasCost?e.v-e.cost:null;return `<tr><td><b>${esc(e.name)}</b><small>${esc([...e.deps].join(' + '))}${e.sym?' · '+esc(e.sym):''}</small></td><td class="n">${fmt(e.qty,qd(e.qty))}</td><td class="n"><b>${eur(e.v)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(e.hasCost&&e.cost?g/e.cost:null)}</small></td><td class="n">${pctU(T?e.v/T:null)}</td><td>${trend(ind(e.sym))}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Positionen. Unter „Daten“ eine Depot-CSV hochladen oder unter „Depots“ Positionen anlegen.</p>'}</section>
-<section class="wrap sec"><div class="grid2"><div><h2 style="font-size:22px;margin-bottom:12px">Nach Depot</h2>${bars(c.byDep,T)}</div><div><h2 style="font-size:22px;margin-bottom:12px">Nach Währung</h2>${bars(c.byCur,T)}</div></div></section>`}
+<section class="wrap sec"><div class="grid2"><div><h2 style="font-size:22px;margin-bottom:12px">Nach <em>Depot</em></h2>${bars(c.byDep,T)}</div><div><h2 style="font-size:22px;margin-bottom:12px">Nach <em>Währung</em></h2>${bars(c.byCur,T)}</div></div></section>`}
 
 function signals(){const out=[];
   for(const w of S.watch){const s=wsig(w),e=eff(w);if(['buy','near','dn','hi'].includes(s.k))out.push(`<li>${pill(s)}<b>${esc(w.name)}</b><small>Watchlist · Kurs ${fmt(e.px)} ${esc(e.cur)}${ok(w.entry)?` · Einstieg ${fmt(w.entry)}`:''}</small></li>`)}
@@ -293,11 +308,11 @@ function signals(){const out=[];
   return out}
 
 function vDep(){const c=calc();const ids=['all',...S.depots.map(d=>d.id)];if(!ids.includes(selDep))selDep='all';
-  if(!S.depots.length)return `<section class="wrap sec"><div class="sec-h"><h2>Depots</h2></div><p class="empty">Noch kein Depot angelegt.</p><p><button class="btn pri" data-act="add-dep">+ Depot anlegen</button></p></section>`;
+  if(!S.depots.length)return `<section class="wrap sec"><div class="sec-h"><h2>Deine <em>Depots</em></h2></div><p class="empty">Noch kein Depot angelegt.</p><p><button class="btn pri" data-act="add-dep">+ Depot anlegen</button></p></section>`;
   const d=S.depots.find(x=>x.id===selDep);const list=S.pos.filter(p=>selDep==='all'||p.depot===selDep).sort((a,b)=>(val(b)||0)-(val(a)||0));
   const v=list.reduce((a,p)=>a+(val(p)||0),0),cost=list.reduce((a,p)=>a+(ok(p.cost)?p.cost:0),0),gv=list.reduce((a,p)=>a+(ok(p.cost)&&ok(val(p))?val(p)-p.cost:0),0);
   const cash=d?num(d.cash)||0:c.cash;
-  return `<section class="wrap sec"><div class="sec-h"><h2>Depots</h2>${d&&!sample?`<button class="btn sm ghost" data-act="edit-dep" data-id="${esc(d.id)}">Depot bearbeiten</button>`:''}<button class="btn sm" data-act="add-dep">+ Depot</button></div>
+  return `<section class="wrap sec"><div class="sec-h"><h2>Deine <em>Depots</em></h2>${d&&!sample?`<button class="btn sm ghost" data-act="edit-dep" data-id="${esc(d.id)}">Depot bearbeiten</button>`:''}<button class="btn sm" data-act="add-dep">+ Depot</button></div>
 ${missHint()}
 <div class="chips">${ids.map(id=>`<button class="chip" data-act="dep-sel" data-id="${esc(id)}" aria-pressed="${id===selDep}">${esc(id==='all'?'Alle':depName(id))}</button>`).join('')}</div>
 <div class="dhead"><div class="stat m"><span>${esc(d?d.name:'Alle Depots')}</span><b>${eur(v+cash)}</b></div><div class="stat"><span>Wertpapiere</span><b>${eur(v)}</b></div><div class="stat"><span>Verrechnungskonto</span><b>${eur(cash)}</b></div><div class="stat"><span>Gewinn/Verlust</span><b class="${cls(gv)}">${eur(gv)}</b><small class="mut">${pct(cost?gv/cost:null)}</small></div></div>
@@ -315,15 +330,15 @@ function vMarkt(){const sx=ind(K.spx),dx=ind(K.dax),nx=ind(K.ndx),vq=ind(K.vix);
 ${spark(i.spark,i.sma200)}
 <div class="mx"><div>Tag<b class="${cls(i.chg)}">${pct(i.chg)}</b></div><div>200-T-Linie<b>${fmt(i.sma200,0)}</b></div><div>RSI 14<b>${fmt(i.rsi,0)}</b></div></div>
 <div><small class="mut">Abstand zur 200-Tage-Linie: <b class="${cls(d)}">${pct(d)}</b></small><div class="div" role="img" aria-label="Abstand ${pct(d)}"><i class="${ok(d)&&d<0?'neg':'pos'}" style="${ok(d)?(d<0?`right:50%;width:${w}%`:`left:50%;width:${w}%`):'width:0'}"></i></div><div class="leg"><span>−25 %</span><span style="margin-left:auto">+25 %</span></div></div></div>`};
-  return `<section class="hero"><div class="field"><p class="lab">Markt-Ampel</p><div class="big">${amp.t}</div><p>${esc(amp.c)}</p>
+  return `<section class="hero"><div class="field"><p class="lab">Markt-<em>Ampel</em></p><div class="big">${amp.t}</div><p>${esc(amp.c)}</p>
 <ul class="kv"><li><span>Trend</span><b>${esc(trTxt)}</b></li><li><span>VIX</span><b>${ok(vx)?fmt(vx,1)+' · '+vz.t:'keine Daten'}</b></li><li><span>Gold / Silber je oz</span><b>${ok(gS)?eur(gS)+' / '+eur(sS,2):'–'}</b></li></ul>
 <p class="stand">${esc(stand())} · Beschreibung, keine Kauf- oder Verkaufsempfehlung.</p></div>
-<div class="side"><h2>Was sagt der VIX?</h2>
+<div class="side"><h2>Was sagt der <em>VIX</em>?</h2>
 <p class="mut" style="margin:0">Der VIX misst die erwartete Schwankung des S&amp;P 500 für die nächsten 30 Tage. Hohe Werte bedeuten Angst im Markt, oft mit Kursrücksetzern.</p>
 <div class="vix" role="img" aria-label="VIX ${ok(vx)?fmt(vx,1):'ohne Wert'}">${ok(vx)?`<b style="left:${Math.min(Math.max((vx-10)/40,0),1)*100}%"></b>`:''}<span style="left:12.5%">15</span><span style="left:25%">20</span><span style="left:50%">30</span><span style="left:100%;transform:translateX(-100%)">50</span></div>
 <div class="leg"><span>unter 15 ruhig</span><span>15–20 normal</span><span>20–30 erhöht</span><span>über 30 Stress</span></div>
 ${vLive?`<div class="mx"><div>Stand<b>${fmt(vq.px,1)}</b></div><div>Tag<b class="${cls(-(vq.chg||0))}">${pct(vq.chg)}</b></div><div>52 Wochen<b>${fmt(vq.lo52,0)}–${fmt(vq.hi52,0)}</b></div></div>${spark(vq.spark)}`:`<form class="inl" data-form="vix"><label>VIX-Stand von Hand<input name="vix" inputmode="decimal" value="${esc(numIn(num(S.set.vix)))}" placeholder="z. B. 16,4"></label><button class="btn" type="submit">Speichern</button></form>`}</div></section>
-<section class="wrap sec"><h2>Indizes und Edelmetall</h2><div class="cards">${idx('S&P 500',sx)}${idx('DAX',dx)}${idx('Nasdaq 100',nx)}
+<section class="wrap sec"><h2>Indizes und <em>Edelmetall</em></h2><div class="cards">${idx('S&P 500',sx)}${idx('DAX',dx)}${idx('Nasdaq 100',nx)}
 <div class="card"><div class="hd"><div><h3>Gold</h3><small class="mut">je Feinunze, Future-Kurs</small></div><div class="px">${eur(gS)}</div></div>${spark(ind(K.gold).spark,ind(K.gold).sma200)}<div class="mx"><div>je Gramm<b>${eur(ok(gS)?gS/OZ:null,2)}</b></div><div>USD/oz<b>${fmt(ind(K.gold).px,0)}</b></div><div>Gold/Silber<b>${ok(gS)&&ok(sS)&&sS?fmt(gS/sS,1):'–'}</b></div></div></div>
 <div class="card"><div class="hd"><div><h3>Silber</h3><small class="mut">je Feinunze, Future-Kurs</small></div><div class="px">${eur(sS,2)}</div></div>${spark(ind(K.silver).spark,ind(K.silver).sma200)}<div class="mx"><div>je Gramm<b>${eur(ok(sS)?sS/OZ:null,3)}</b></div><div>USD/oz<b>${fmt(ind(K.silver).px,2)}</b></div><div>EUR/USD<b>${ok(usd)?fmt(1/usd,4):'–'}</b></div></div></div></div>
 <p class="mut" style="font-size:14px">Gestrichelte Linie in den Verläufen: 200-Tage-Linie.</p></section>`}
@@ -331,9 +346,9 @@ ${vLive?`<div class="mx"><div>Stand<b>${fmt(vq.px,1)}</b></div><div>Tag<b class=
 function rangeBar(w,i,px){const pts=[i.lo52,i.hi52,w.stop,w.entry,w.target,px].filter(ok);if(pts.length<2)return '';const lo=Math.min(...pts),hi=Math.max(...pts),sp=hi-lo||1;const at=x=>((x-lo)/sp*100).toFixed(1);
   return `<div class="rg" role="img" aria-label="Kurs im Verhältnis zu 52-Wochen-Spanne, Stop, Einstieg und Ziel"><div class="t"></div>${ok(i.lo52)&&ok(i.hi52)?`<div class="r52" style="left:${at(i.lo52)}%;width:${(at(i.hi52)-at(i.lo52)).toFixed(1)}%"></div>`:''}${ok(w.stop)?`<div class="mk s" style="left:${at(w.stop)}%"></div>`:''}${ok(w.entry)?`<div class="mk e" style="left:${at(w.entry)}%"></div>`:''}${ok(w.target)?`<div class="mk z" style="left:${at(w.target)}%"></div>`:''}${ok(px)?`<div class="p" style="left:${at(px)}%"></div>`:''}<span class="lb" style="left:0">${fmt(lo)}</span><span class="lb" style="right:0">${fmt(hi)}</span></div>`}
 function vWatch(){const ord={buy:0,near:1,dn:2,hi:3,'':4};const rel=w=>{const p=eff(w).px;return ok(p)&&ok(w.entry)?p/w.entry:9};const list=[...S.watch].sort((a,b)=>ord[wsig(a).k]-ord[wsig(b).k]||rel(a)-rel(b));
-  return `<section class="wrap sec"><div class="sec-h"><h2>Watchlist</h2><span class="mut">${S.watch.length} Werte · sortiert nach Nähe zum Einstieg</span><button class="btn sm pri" data-act="add-watch">+ Wert</button></div>
+  return `<section class="wrap sec"><div class="sec-h"><h2><em>Watchlist</em></h2><span class="mut">${S.watch.length} Werte · sortiert nach Nähe zum Einstieg</span><button class="btn sm pri" data-act="add-watch">+ Wert</button></div>
 ${missHint()}
-<div class="leg" style="margin-bottom:12px"><span><i style="background:var(--dn)"></i>Stop</span><span><i style="background:var(--mint);outline:1.5px solid #0b0b0b"></i>Einstieg</span><span><i style="background:var(--up)"></i>Ziel</span><span><i style="background:var(--ink);border-radius:50%"></i>Kurs</span><span><i style="background:color-mix(in srgb,var(--ink) 35%,transparent)"></i>52 Wochen</span><span>- - 200-Tage-Linie</span></div>
+<div class="leg" style="margin-bottom:12px"><span><i style="background:var(--dn)"></i>Stop</span><span><i style="background:var(--A)"></i>Einstieg</span><span><i style="background:var(--up)"></i>Ziel</span><span><i style="background:var(--ink);border-radius:50%"></i>Kurs</span><span><i style="background:color-mix(in srgb,var(--ink) 35%,transparent)"></i>52 Wochen</span><span>- - 200-Tage-Linie</span></div>
 ${list.length?`<div class="cards">${list.map(w=>{const i0=ind(w.sym),e=eff(w),f=e.live?e.f:1,i={...i0,hi52:ok(f)&&ok(i0.hi52)?i0.hi52*f:null,lo52:ok(f)&&ok(i0.lo52)?i0.lo52*f:null},s=wsig(w),r=rate(e.cur),px=e.px,d=d200(i0),c=crv(px,w.stop,w.target),mos=ok(w.fv)&&ok(px)?1-px/w.fv:null,de=ok(w.entry)&&ok(px)?px/w.entry-1:null,pos52=ok(i.hi52)&&ok(i.lo52)&&ok(px)&&i.hi52>i.lo52?(px-i.lo52)/(i.hi52-i.lo52):null;
 return `<article class="card" data-edit="watch" data-id="${esc(w.id)}" tabindex="0" style="cursor:pointer"><div class="hd"><div><h3>${esc(w.name)}</h3><small class="mut">${esc(w.sym||'ohne Kürzel')} · ${e.live?dDE(e.d):'manuell '+dDE(e.d)}</small></div>${pill(s)}</div>
 <div class="hd"><div class="px">${fmt(px)} <small style="font-size:15px">${esc(e.cur)}</small></div><div style="text-align:right"><span class="${cls(i0.chg)}">${pct(i0.chg)}</span><small class="mut" style="display:block">${e.cur!=='EUR'&&ok(r)&&ok(px)?eur(px*r,2):''}</small></div></div>
@@ -344,18 +359,18 @@ ${spark(i0.spark,i0.sma200)}${rangeBar(w,i,px)}
 
 function vMetal(){const c=calc();const gS=spot('gold'),sS=spot('silver');let gG=0,sG=0;for(const m of S.metals){const g=(m.g||0)*(m.n||0);if(m.metal==='gold')gG+=g;else sG+=g}
   const gv=S.metals.reduce((a,m)=>a+(ok(mval(m))&&ok(m.cost)?mval(m)-m.cost:0),0);
-  return `<section class="hero"><div class="field"><p class="lab">Edelmetall physisch</p><div class="big">${eur(c.phys)}</div><p class="${cls(gv)}">Gewinn/Verlust ${eur(gv)}</p>
+  return `<section class="hero"><div class="field"><p class="lab">Edelmetall <em>physisch</em></p><div class="big">${eur(c.phys)}</div><p class="${cls(gv)}">Gewinn/Verlust ${eur(gv)}</p>
 <ul class="kv"><li><span>Gold</span><b>${fmt(gG,1)} g · ${fmt(gG/OZ,2)} oz · ${eur(c.physG)}</b></li><li><span>Silber</span><b>${fmt(sG/OZ,1)} oz · ${eur(c.physS)}</b></li><li><span>Anteil am Gesamtvermögen</span><b>${pctU(c.total?c.phys/c.total:null)}</b></li><li><span>inkl. ETCs im Depot</span><b>${eur(c.metal)} · ${pctU(c.total?c.metal/c.total:null)}</b></li></ul>
 <p class="stand">Bewertung zum aktuellen Preis${(num(S.set.hcGold)||num(S.set.hcSilver))?` minus Ankaufsabschlag (Gold ${fmt(num(S.set.hcGold)||0,1)} %, Silber ${fmt(num(S.set.hcSilver)||0,1)} %)`:''}. ${esc(stand())}</p></div>
-<div class="side"><h2>Preise</h2><div class="dhead" style="margin:0"><div class="stat"><span>Gold je oz</span><b>${eur(gS)}</b><small class="mut">${eur(ok(gS)?gS/OZ:null,2)} je g</small></div><div class="stat"><span>Silber je oz</span><b>${eur(sS,2)}</b><small class="mut">${eur(ok(sS)?sS/OZ:null,3)} je g</small></div></div>
+<div class="side"><h2><em>Preise</em></h2><div class="dhead" style="margin:0"><div class="stat"><span>Gold je oz</span><b>${eur(gS)}</b><small class="mut">${eur(ok(gS)?gS/OZ:null,2)} je g</small></div><div class="stat"><span>Silber je oz</span><b>${eur(sS,2)}</b><small class="mut">${eur(ok(sS)?sS/OZ:null,3)} je g</small></div></div>
 <p class="mut" style="margin:0">Kommt automatisch aus der Kursdatei. Ein eingetragener Wert hat Vorrang.</p>
 <form class="grid2" data-form="spot"><label>Gold EUR/oz (manuell)<input name="XAU" inputmode="decimal" value="${esc(numIn(num(S.set.man.XAU)))}" placeholder="leer = automatisch"></label><label>Silber EUR/oz (manuell)<input name="XAG" inputmode="decimal" value="${esc(numIn(num(S.set.man.XAG)))}" placeholder="leer = automatisch"></label><label>Ankaufsabschlag Gold %<input name="hcGold" inputmode="decimal" value="${esc(numIn(num(S.set.hcGold)))}" placeholder="0"></label><label>Ankaufsabschlag Silber %<input name="hcSilver" inputmode="decimal" value="${esc(numIn(num(S.set.hcSilver)))}" placeholder="0"></label><div><button class="btn" type="submit">Übernehmen</button></div></form></div></section>
-<section class="wrap sec"><div class="sec-h"><h2>Bestand</h2><button class="btn sm pri" data-act="add-metal">+ Münze/Barren</button></div>
+<section class="wrap sec"><div class="sec-h"><h2>Münzen und <em>Barren</em></h2><button class="btn sm pri" data-act="add-metal">+ Münze/Barren</button></div>
 <div class="presets" style="margin-bottom:14px">${PRESETS.map((p,i)=>`<button class="btn sm ghost" data-act="preset" data-i="${i}">${esc(p[0])}</button>`).join('')}</div>
 ${S.metals.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stück</th><th class="n">Anzahl</th><th class="n">Feingewicht</th><th class="n">Wert</th><th class="n">Kaufpreis</th><th class="n">G/V</th></tr></thead><tbody>${S.metals.map(m=>{const v=mval(m),g=ok(v)&&ok(m.cost)?v-m.cost:null;return `<tr data-edit="metal" data-id="${esc(m.id)}" tabindex="0"><td><b>${esc(m.name)}</b><small>${m.metal==='gold'?'Gold':'Silber'}</small></td><td class="n">${fmt(m.n,0)}</td><td class="n">${fmt((m.g||0)*(m.n||0),2)} g<small>${fmt(m.g,2)} g je Stück</small></td><td class="n"><b>${eur(v)}</b></td><td class="n">${eur(m.cost)}</td><td class="n ${cls(g)}">${eur(g)}<small>${pct(ok(g)&&m.cost?g/m.cost:null)}</small></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Münzen oder Barren erfasst. Oben eine Vorlage antippen.</p>'}</section>`}
 
 function vDaten(){const dep=imp.dep||(S.depots[0]?.id||'');const miss=missingSyms(),bad=miss.filter(s=>MD.missing.includes(s)),add=miss.filter(s=>!MD.missing.includes(s));let saved='';try{saved=localStorage.getItem('dc_saved')||''}catch(e){}
-  return `<section class="wrap sec"><h2>Daten</h2>
+  return `<section class="wrap sec"><h2>Deine <em>Daten</em></h2>
 <div class="box"><h3>Bestand per CSV importieren</h3>
 <p class="mut" style="margin:0">Depotübersicht als CSV aus Comdirect, Smartbroker+ oder einem anderen Broker hochladen. Bei Trade Republic geht der Transaktionsexport: daraus werden Bestand, Einstand, Kontostand und Dividenden berechnet. Erkannt werden Spalten wie Bezeichnung, ISIN, Stück, Kurs, Wert/Kurswert, Währung und Einstandswert.</p>
 ${S.depots.length?`<div class="grid2"><label>Ziel-Depot<select id="impdep">${S.depots.map(d=>`<option value="${esc(d.id)}" ${d.id===dep?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label>CSV-Datei<input type="file" id="impfile" accept=".csv,.txt,text/csv,text/plain"></label></div>
@@ -385,14 +400,27 @@ function vErtr(){const I=[...(S.income||[])].sort((a,b)=>a.d<b.d?1:-1),by=incAgg
   const c=calc(),yld=c.dep&&d12?d12/c.dep:null,net=e=>e.div+e.zins+e.tax,mx=Math.max(1,...yrs.map(y=>by[y].div+by[y].zins));
   const pw=new Map();for(const x of I){if(x.k!=='div')continue;const k=x.isin||x.name,e=pw.get(k)||{name:x.name,isin:x.isin,tot:0,l12:0,n:0};e.tot+=num(x.brutto)||0;if(x.d>=cut)e.l12+=num(x.brutto)||0;e.n++;pw.set(k,e)}
   const rows=[...pw.values()].sort((a,b)=>b.l12-a.l12||b.tot-a.tot),valOf=isin=>isin?S.pos.filter(p=>p.isin===isin).reduce((a,p)=>a+(val(p)||0),0):0;
-  return `<section class="hero"><div class="field"><p class="lab">Dividenden und Zinsen ${Y}, netto</p><div class="big">${eur(net(cy))}</div><p>brutto ${eur(cy.div+cy.zins)} · Steuer ${eur(-cy.tax)}${cy.adj?` · Steuerkorrekturen ${eur(cy.adj)}`:''}</p>
+  return `<section class="hero"><div class="field"><p class="lab">Dividenden und Zinsen <em>${Y}</em>, netto</p><div class="big">${eur(net(cy))}</div><p>brutto ${eur(cy.div+cy.zins)} · Steuer ${eur(-cy.tax)}${cy.adj?` · Steuerkorrekturen ${eur(cy.adj)}`:''}</p>
 <ul class="kv"><li><span>Dividenden ${Y}, brutto</span><b>${eur(cy.div)}</b></li><li><span>Zinsen ${Y}, brutto</span><b>${eur(cy.zins)}</b></li><li><span>Letzte 12 Monate, netto</span><b>${eur(n12)}</b></li><li><span>Vorjahr, netto</span><b>${eur(net(py))}</b></li><li><span>Dividendenrendite 12 Monate</span><b>${pctU(yld,2)}</b></li></ul>
 <p class="stand">${I.length} Zahlungen erfasst${I.length?` · ${dDE(I[I.length-1].d)} bis ${dDE(I[0].d)}`:''}. Rendite bezogen auf alle Depots.</p></div>
-<div class="side"><h2>Pro Jahr</h2>${yrs.length?`<div class="bars">${yrs.map(y=>{const e=by[y];return `<div class="br"><span>${y}</span><div class="b" style="display:flex"><i style="width:${(e.div/mx*100).toFixed(1)}%"></i><i style="width:${(e.zins/mx*100).toFixed(1)}%;background:var(--mint);box-shadow:inset 0 0 0 1.5px var(--ink)"></i></div><b>${eur(e.div+e.zins)}</b><small>Dividenden ${eur(e.div)} · Zinsen ${eur(e.zins)} · netto ${eur(net(e))}${e.adj?` · Steuerkorrektur ${eur(e.adj)}`:''}</small></div>`}).join('')}</div><div class="leg"><span><i style="background:var(--ink)"></i>Dividenden</span><span><i style="background:var(--mint);outline:1.5px solid #0b0b0b"></i>Zinsen</span><span>Balken brutto</span></div>`:'<p class="mut">Noch keine Erträge erfasst.</p>'}</div></section>
-<section class="wrap sec"><div class="sec-h"><h2>Nach Wertpapier</h2><button class="btn sm pri" data-act="add-inc">+ Ertrag</button></div>
+<div class="side"><h2>Pro <em>Jahr</em></h2>${yrs.length?`<div class="bars">${yrs.map(y=>{const e=by[y];return `<div class="br"><span>${y}</span><div class="b" style="display:flex"><i style="width:${(e.div/mx*100).toFixed(1)}%"></i><i style="width:${(e.zins/mx*100).toFixed(1)}%;background:var(--acc2)"></i></div><b>${eur(e.div+e.zins)}</b><small>Dividenden ${eur(e.div)} · Zinsen ${eur(e.zins)} · netto ${eur(net(e))}${e.adj?` · Steuerkorrektur ${eur(e.adj)}`:''}</small></div>`}).join('')}</div><div class="leg"><span><i style="background:var(--ink)"></i>Dividenden</span><span><i style="background:var(--A)"></i>Zinsen</span><span>Balken brutto</span></div>`:'<p class="mut">Noch keine Erträge erfasst.</p>'}</div></section>
+<section class="wrap sec"><div class="sec-h"><h2>Nach <em>Wertpapier</em></h2><button class="btn sm pri" data-act="add-inc">+ Ertrag</button></div>
 ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Wertpapier</th><th class="n">12 Monate</th><th class="n">Gesamt</th><th class="n">Zahlungen</th><th class="n">Rendite 12 M</th></tr></thead><tbody>${rows.map(e=>{const v=valOf(e.isin);return `<tr><td><b>${esc(e.name)}</b><small>${esc(e.isin||'')}</small></td><td class="n">${eur(e.l12,2)}</td><td class="n">${eur(e.tot,2)}</td><td class="n">${e.n}</td><td class="n">${v&&e.l12?pctU(e.l12/v,2):'–'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Dividenden erfasst. Den Trade-Republic-Transaktionsexport unter „Daten“ hochladen oder „+ Ertrag“ antippen.</p>'}</section>
-<section class="wrap sec"><h2>Letzte Zahlungen</h2>${I.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Was</th><th class="n">Brutto</th><th class="n">Steuer</th><th class="n">Netto</th></tr></thead><tbody>${I.slice(0,30).map(x=>`<tr data-edit="inc" data-id="${esc(x.id)}" tabindex="0"><td>${dDE(x.d)}</td><td><b>${esc(x.name||KIND[x.k])}</b><small>${esc(KIND[x.k]||'')} · ${esc(depName(x.depot))}</small></td><td class="n">${eur(num(x.brutto),2)}</td><td class="n">${eur(num(x.steuer),2)}</td><td class="n"><b>${eur((num(x.brutto)||0)+(num(x.steuer)||0),2)}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Zahlungen.</p>'}</section>`}
-const VIEWS={uebersicht:vOver,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
+<section class="wrap sec"><h2>Letzte <em>Zahlungen</em></h2>${I.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Was</th><th class="n">Brutto</th><th class="n">Steuer</th><th class="n">Netto</th></tr></thead><tbody>${I.slice(0,30).map(x=>`<tr data-edit="inc" data-id="${esc(x.id)}" tabindex="0"><td>${dDE(x.d)}</td><td><b>${esc(x.name||KIND[x.k])}</b><small>${esc(KIND[x.k]||'')} · ${esc(depName(x.depot))}</small></td><td class="n">${eur(num(x.brutto),2)}</td><td class="n">${eur(num(x.steuer),2)}</td><td class="n"><b>${eur((num(x.brutto)||0)+(num(x.steuer)||0),2)}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Zahlungen.</p>'}</section>`}
+const SKINS=[{id:'loft',n:'Loft',t:'Warm und kräftig, große Schrift',f:'Anton',c:[['Cocoa','#3A1D12'],['Cream','#F3E4D0'],['Aqua','#19D3E6']]},
+ {id:'galerie',n:'Galerie',t:'Ruhig, elegant, ein roter Akzent',f:'Instrument Serif',c:[['Anthrazit','#2A2A2A'],['Mondsilber','#C0C0C0'],['Signalrot','#F00A0A']]},
+ {id:'natur',n:'Natur',t:'Erdtöne, wirkt natürlich',f:'Instrument Serif',c:[['Walnuss','#5A3E2B'],['Salbeigrün','#87A96B'],['Bernstein','#FF8A00']]},
+ {id:'nacht',n:'Nacht',t:'Immer dunkel, leuchtender Akzent',f:'Instrument Serif',c:[['Tiefschwarz','#050505'],['Amethyst','#3B0A6B'],['Neoncyan','#00E5FF']]},
+ {id:'anchovy',n:'Anchovy',t:'Retro, Pflaume und Popcorn',f:'Instrument Serif',c:[['Chocolate Plum','#3D2B2E'],['Popcorn','#F8DE8D'],['Cerulean','#98B4D4']]},
+ {id:'klassik',n:'Klassik',t:'Schwarz-weiß mit Mint',f:'Space Grotesk',c:[['Schwarz','#0B0B0B'],['Weiß','#FFFFFF'],['Mint','#B8F5D0']]}];
+const onCol=h=>{const n=parseInt(h.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;return(.299*r+.587*g+.114*b)>150?'#141414':'#ffffff'};
+const curSkin=()=>document.documentElement.dataset.skin||'loft';let mode='auto';try{mode=localStorage.getItem('dc_mode')||'auto'}catch(e){}
+function applyLook(){const h=document.documentElement,sk=curSkin();h.classList.toggle('dk',sk==='nacht'||mode==='dark'||(mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches));try{localStorage.setItem('dc_skin',sk);localStorage.setItem('dc_mode',mode)}catch(e){}}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{applyLook()});
+function vDesign(){const sk=curSkin();return `<section class="wrap sec"><div class="sec-h"><h2>Farben und <em>Schrift</em></h2><span class="mut">Zwei Farben setzen die Stimmung, die dritte setzt den Akzent.</span></div>
+<div class="chips" role="group" aria-label="Hell oder dunkel">${[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,t])=>`<button class="chip" data-act="mode" data-id="${k}" aria-pressed="${mode===k}">${t}</button>`).join('')}${sk==='nacht'?'<span class="mut" style="align-self:center">Nacht ist immer dunkel.</span>':''}</div>
+<div class="skins">${SKINS.map(x=>`<button class="skin" data-act="skin" data-id="${x.id}" aria-pressed="${x.id===sk}"><span class="sw">${x.c.map(([n,h])=>`<span style="background:${h};color:${onCol(h)}"><b>${n}</b><small>${h}</small></span>`).join('')}</span><span class="nm" style="font-family:'${x.f}',serif">${x.n}${x.id===sk?' <i>aktiv</i>':''}</span><small class="mut">${x.t}</small></button>`).join('')}</div></section>`}
+const VIEWS={design:vDesign,uebersicht:vOver,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
 const curView=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'uebersicht'};
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
   const v=curView();view.innerHTML=VIEWS[v]();document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));renderBanner()}
@@ -518,6 +546,8 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   const act=a.dataset.act,id=a.dataset.id;
   if(act==='own'){ensureOwn();if(!S.depots.length)depForm()}
   else if(act==='reload')loadMD(true);
+  else if(act==='skin'){document.documentElement.dataset.skin=id;applyLook();render(true)}
+  else if(act==='mode'){mode=id;applyLook();render(true)}
   else if(act==='undo'){if(hist.length){S=JSON.parse(hist.pop());save();render(true);toast('Rückgängig gemacht')}}
   else if(act==='dep-sel'){selDep=id;render(true)}
   else if(act==='add-pos'){ensureOwn();if(needDep(()=>posForm()))posForm()}
