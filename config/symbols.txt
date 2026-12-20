@@ -39,6 +39,7 @@ GDIG.L     # VanEck Global Mining (London, USD)
 G2X.DE     # VanEck Gold Miners
 GJGB.L     # VanEck Junior Gold Miners (London, USD)
 VVSM.DE    # VanEck Semiconductor
+IUSQ.DE    # iShares MSCI ACWI
 
 # Krypto
 BTC-EUR
