@@ -10,6 +10,10 @@ Persönliches Vermögens-Dashboard. Antworten und Texte auf Deutsch, kurz und oh
   Kurs, Vortag, 50/200-Tage-Linie, RSI 14, 52-Wochen-Hoch/Tief, 90-Tage-Verlauf, Währung; dazu
   Wechselkurse (EUR je Fremdwährung). Indizes, VIX, Gold (GC=F), Silber (SI=F) immer dabei.
 - `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
+- `config/history-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel für verkaufte Wertpapiere (nur für den Verlauf).
+- `site/data/history.json` – Wochenschlusskurse 6 Jahre (`w`, `p`, `cur`, `isin`), wird pro Lauf erzeugt bzw.
+  einmal täglich neu geholt (sonst von der Seite übernommen, `PAGES_URL`). Nicht im Repo eingecheckt.
+- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Entwurf „Tacho“) für den Home-Bildschirm.
 - `.github/workflows/update.yml` – werktags alle 30 Min. und bei jedem Push: Kurse holen, einmal
   täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
 
@@ -30,10 +34,22 @@ Bestände liegen nur im Browser (`localStorage`, Schlüssel `dc_s`). Übertragun
 `{v:2, depots:[{id,name,cash}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],
 watch:[{id,name,sym,cur,px,pxD,entry,stop,target,fv,note}], metals:[{id,metal,name,g,n,cost}],
 income:[{id,depot,d,name,isin,k:'div'|'zins'|'steuer',brutto,steuer}], other:[{id,name,cat,value,d}],
+snap:[{d,v:{'D:<depotId>',G,S,O},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
 set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
 - `px`/`cur` = manueller Kurs; Live-Kurs aus `market.json` hat Vorrang und wird in `cur` umgerechnet (`eff()`).
 - `cost` = Einstand gesamt in EUR. `other.cat==='kredit'` wird vom Gesamtvermögen abgezogen.
+- `metals[].d` = Kaufdatum (für den Verlauf, optional).
+
+## Verlauf (Reiter „Verlauf“)
+
+- `snap`: ein Tagesstand je Tag, an dem das Cockpit mit Kursen geöffnet bzw. gespeichert wird (`takeSnap()`),
+  Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id`, Gold `G`, Silber `S`, weitere Werte netto `O`.
+- `tx[depotId]`: aus dem TR-Transaktionsexport. `ev`=[Datum, ISIN, ΔStück, ΔEinstand], `sp`=Splits [Datum, ISIN, Faktor],
+  `cf`=[Datum, ΔKonto, ΔEinzahlung] (Einzahlung = CASH-Typen mit INBOUND/OUTBOUND/INPAYMENT/CARD_TRANSACTION …).
+  Damit wird der Depotwert pro Woche aus Bestand × Wochenkurs (Splits zurückgerechnet) + Konto bestimmt; Einzahlungen = Netto-Zuflüsse.
+- Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant.
+- Wochenpunkte werden durch echte Tagesstände ersetzt (±3 Tage). Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
 
 ## Importe (Reiter „Daten“)
 
@@ -52,5 +68,6 @@ Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `d
 ## Offen
 
 - Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
-- Dividenden kommen bisher nur aus dem Trade-Republic-Export; Smartbroker+-Transaktionsimport fehlt.
+- Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).
+- Weitere Wünsche: Kauf/Verkauf buchen, Freistellungsauftrag/Steuer-Reiter, Alarm (Push/E-Mail), Kursdienst für andere Nutzer.
 - Actions laufen noch auf Node-20-Versionen (nur Warnungen).

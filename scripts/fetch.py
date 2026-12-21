@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,7 +26,9 @@ except ImportError:  # pragma: no cover - nur lokal ohne Paket
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "config" / "symbols.txt"
+HMAP = ROOT / "config" / "history-map.txt"
 OUT = ROOT / "site" / "data" / "market.json"
+HIST = ROOT / "site" / "data" / "history.json"
 
 # Marktdaten, die das Dashboard immer braucht
 MARKET = {
@@ -43,7 +47,7 @@ SUFFIX_CUR = {
     "LS": "EUR", "MC": "EUR", "VI": "EUR", "HE": "EUR", "IR": "EUR", "SG": "EUR",
     "DU": "EUR", "MU": "EUR", "BE": "EUR", "HM": "EUR", "HA": "EUR",
     "L": "GBX", "IL": "USD", "SW": "CHF", "TO": "CAD", "V": "CAD", "CO": "DKK",
-    "ST": "SEK", "OL": "NOK", "HK": "HKD", "T": "JPY", "AX": "AUD",
+    "ST": "SEK", "OL": "NOK", "HK": "HKD", "T": "JPY", "AX": "AUD", "WA": "PLN",
 }
 
 
@@ -208,6 +212,68 @@ def stooq(t: str) -> dict | None:
         return None
 
 
+def read_map() -> dict[str, str]:
+    """ISIN bzw. Krypto-Kürzel -> Yahoo-Kürzel für verkaufte Wertpapiere (nur für den Verlauf)."""
+    m: dict[str, str] = {}
+    if HMAP.exists():
+        for line in HMAP.read_text(encoding="utf-8").splitlines():
+            parts = line.split("#", 1)[0].split()
+            if len(parts) >= 2:
+                m[parts[0].upper()] = parts[1].upper()
+    return m
+
+
+def reuse_history(tickers: list[str]) -> dict | None:
+    """Der Wochenverlauf ändert sich nur einmal am Tag: Stand von der Seite übernehmen,
+    wenn er von heute ist und dieselben Kürzel enthält. Schont Yahoo bei 30-Minuten-Läufen."""
+    base = os.environ.get("PAGES_URL", "").rstrip("/")
+    if not base:
+        return None
+    try:
+        with urllib.request.urlopen(base + "/data/history.json", timeout=20) as r:
+            old = json.load(r)
+    except Exception as e:  # noqa: BLE001
+        print(f"Kein alter Verlauf auf der Seite ({e}) – wird neu geholt.")
+        return None
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if str(old.get("updated", ""))[:10] == today and sorted(old.get("asked", [])) == sorted(tickers):
+        return old
+    return None
+
+
+def weekly_history(tickers: list[str]) -> dict | None:
+    """Wochenschlusskurse der letzten 6 Jahre, für den Vermögensverlauf im Dashboard."""
+    if not tickers or yf is None:
+        return None
+    try:
+        df = yf.download(
+            tickers, period="6y", interval="1wk", auto_adjust=False,
+            group_by="ticker", threads=True, progress=False,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"Verlauf fehlgeschlagen: {e}", file=sys.stderr)
+        return None
+    if df is None or df.empty:
+        return None
+    multi = isinstance(df.columns, pd.MultiIndex)
+    dates = [pd.Timestamp(x).strftime("%Y-%m-%d") for x in df.index]
+    prices = {}
+    for t in tickers:
+        try:
+            if multi:
+                if t not in df.columns.get_level_values(0):
+                    continue
+                c = pd.to_numeric(df[t]["Close"], errors="coerce")
+            else:
+                c = pd.to_numeric(df["Close"], errors="coerce")
+            vals = [None if pd.isna(v) else rnd(v, 4) for v in c.tolist()]
+            if any(v is not None for v in vals):
+                prices[t] = vals
+        except Exception as e:  # noqa: BLE001
+            print(f"{t} (Verlauf): {e}", file=sys.stderr)
+    return {"w": dates, "p": prices}
+
+
 def currency_of(t: str) -> str:
     """Währung: bei London fragen wir Yahoo, sonst reicht die Börsenendung."""
     if t.endswith(".L") and yf is not None:
@@ -270,6 +336,27 @@ def main() -> int:
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    # Wochenverlauf (6 Jahre) für den Reiter „Verlauf“, inkl. verkaufter Wertpapiere aus history-map.txt
+    hmap = read_map()
+    extra = [t for t in dict.fromkeys(hmap.values()) if t not in all_t]
+    hcurs = {t: curs.get(t) or (currency_of(t) if t in extra else guess_cur(t)) for t in all_t + extra}
+    hfx = sorted({("GBP" if c == "GBX" else c) for c in hcurs.values()} - {"EUR"} - set(need_fx))
+    hist_t = all_t + extra + [f"EUR{c}=X" for c in hfx]
+    hist = reuse_history(hist_t)
+    if hist:
+        print("Verlauf von heute übernommen.")
+    else:
+        hist = weekly_history(hist_t)
+        if hist:
+            hist["updated"] = payload["updated"]
+            hist["asked"] = sorted(hist_t)
+            hist["isin"] = hmap
+            hist["cur"] = {t: hcurs.get(t) or guess_cur(t) for t in hist["p"] if not t.endswith("=X")}
+            print(f"Verlauf: {len(hist['p'])} Werte, {len(hist['w'])} Wochen; ohne Verlauf: "
+                  + (", ".join(t for t in hist_t if t not in hist["p"]) or "keine"))
+    if hist:
+        HIST.write_text(json.dumps(hist, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     print(f"{len(q)} Werte geschrieben, Wechselkurse: {', '.join(f'{k}={v}' for k, v in fx.items())}")
     for t in base + user:
