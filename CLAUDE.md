@@ -13,7 +13,7 @@ Persönliches Vermögens-Dashboard. Antworten und Texte auf Deutsch, kurz und oh
 - `config/history-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel für verkaufte Wertpapiere (nur für den Verlauf).
 - `site/data/history.json` – Wochenschlusskurse 6 Jahre (`w`, `p`, `cur`, `isin`), wird pro Lauf erzeugt bzw.
   einmal täglich neu geholt (sonst von der Seite übernommen, `PAGES_URL`). Nicht im Repo eingecheckt.
-- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Entwurf „Tacho“) für den Home-Bildschirm.
+- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Bullenkopf lime auf Anthrazit) für den Home-Bildschirm.
 - `.github/workflows/update.yml` – werktags alle 30 Min. und bei jedem Push: Kurse holen, einmal
   täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
 
