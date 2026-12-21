@@ -8,27 +8,28 @@
 <title>Depot-Cockpit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%23b8f5d0' stroke='%230b0b0b' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
 <style>
-:root{--D:#3A1D12;--L:#F3E4D0;--A:#19D3E6;--Ai:#3A1D12;--At:#0B8C9C;--disp:Anton;--dw:400;--hs:1}
-html[data-skin=galerie]{--D:#2A2A2A;--L:#C0C0C0;--Lb:#EDEDED;--A:#F00A0A;--Ai:#fff;--At:#D00808;--disp:'Instrument Serif';--hs:1.18}
-html[data-skin=natur]{--D:#5A3E2B;--L:#F4ECE1;--A:#FF8A00;--Ai:#2B1D12;--At:#C26400;--B2:#87A96B;--disp:'Instrument Serif';--hs:1.18}
-html[data-skin=nacht]{--D:#050505;--L:#EDE9F6;--A:#00E5FF;--Ai:#050505;--At:#00E5FF;--Fd:#3B0A6B;--disp:'Instrument Serif';--hs:1.18}
-html[data-skin=anchovy]{--D:#3D2B2E;--L:#F8DE8D;--Lb:#FBF2D6;--A:#98B4D4;--Ai:#3D2B2E;--At:#46689A;--disp:'Instrument Serif';--hs:1.18}
-html[data-skin=klassik]{--D:#0B0B0B;--L:#FFFFFF;--A:#B8F5D0;--Ai:#0B0B0B;--At:#0A7040;--disp:'Space Grotesk';--dw:700;--hs:1}
-:root{color-scheme:light;--bg:var(--Lb,var(--L));--ink:var(--D);--field:var(--D);--fink:var(--L);--mint:var(--A);--acc2:var(--B2,var(--A));--up:#1E7A48;--dn:#B3261E;--amb:#8A5A00;--mut:color-mix(in srgb,var(--ink) 62%,var(--bg));--line:color-mix(in srgb,var(--ink) 14%,var(--bg));--card:color-mix(in srgb,var(--ink) 5%,var(--bg))}
+:root{--D:#5A3E2B;--L:#F4ECE1;--F:#435A36;--Fd:#33452A;--A:#5E8048;--Ai:#fff;--At:#4E6E3A;--Ae:#C9DFAA;--B2:#E39A4B;--disp:'Space Grotesk';--dw:700;--hs:1}
+html[data-skin=galerie]{--F:#2A2A2A;--Fd:#363636;--D:#2A2A2A;--L:#C8C8C8;--Lb:#EEEEEE;--A:#A63D40;--Ai:#fff;--At:#9A3A3C;--Ae:#E3A1A2;--Bt:#2A2A2A;--Bti:#F2F2F2;--B2:#8C8C8C}
+html[data-skin=anchovy]{--F:#3D2B2E;--Fd:#4A3538;--D:#3D2B2E;--L:#F8DE8D;--Lb:#FBF2D6;--A:#98B4D4;--Ai:#3D2B2E;--At:#46689A;--Ae:#B9CDE6;--B2:#D9B24A}
+html[data-skin=mint]{--D:#1F2B28;--L:#F4F7F3;--F:#B8F5D0;--Fi:#1F2B28;--Fd:#1E4A3D;--A:#0F7B63;--Ai:#fff;--At:#0F7B63;--Ae:#0F7B63;--B2:#7FD9AE}
+html[data-skin=nacht]{--F:#3B0A6B;--Ae:#00E5FF;--B2:#8A5CF6;--D:#050505;--L:#EDE9F6;--A:#00E5FF;--Ai:#050505;--At:#00E5FF;--Fd:#3B0A6B}
+:root{color-scheme:light;--bg:var(--Lb,var(--L));--ink:var(--D);--field:var(--F,var(--D));--fink:var(--Fi,var(--L));--mint:var(--A);--acc2:var(--B2,var(--A));--up:#1E7A48;--dn:#B3261E;--amb:#8A5A00;--mut:color-mix(in srgb,var(--ink) 62%,var(--bg));--line:color-mix(in srgb,var(--ink) 14%,var(--bg));--card:color-mix(in srgb,var(--ink) 5%,var(--bg))}
 html.dk{color-scheme:dark;--bg:var(--D);--ink:var(--L);--field:var(--Fd,color-mix(in srgb,var(--L) 10%,var(--D)));--fink:var(--L);--At:var(--A);--up:#7FDCA6;--dn:#FF8A80;--amb:#FFD27A}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:var(--disp),Inter,sans-serif;font-weight:var(--dw,400);line-height:1.05;margin:0;letter-spacing:-.005em}
-h1 em,h2 em,h3 em,.lab em{font-style:italic;color:var(--At)}.field em{color:var(--A)}
+h1 em,h2 em,h3 em,.lab em{font-style:normal;color:var(--At)}.field em{color:var(--Ae,var(--A))}
+html.dk .field em{color:var(--Ae,var(--A))}
+html.dk[data-skin=natur]{--A:#8DB870;--Ai:#1E2A17;--Ae:#C9DFAA}html.dk[data-skin=galerie]{--A:#D98385;--Ai:#1E1E1E;--Ae:#E8AFB0;--Bt:#C8C8C8;--Bti:#1E1E1E}html.dk[data-skin=mint]{--A:#3CC59A;--Ai:#0E1F1A;--Ae:#B8F5D0}
 button,input,select,textarea{font:inherit;color:inherit}
 .scroll{overflow-x:auto}html{scroll-padding-top:120px}
 .up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
 a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-</style><script>try{const h=document.documentElement,sk=localStorage.getItem('dc_skin')||'loft',m=localStorage.getItem('dc_mode')||'auto';h.dataset.skin=sk;h.classList.toggle('dk',sk==='nacht'||m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){document.documentElement.dataset.skin='loft'}</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+</style><script>try{const h=document.documentElement,sk0=localStorage.getItem('dc_skin'),sk=['natur','galerie','anchovy','mint','nacht'].includes(sk0)?sk0:'natur',m=localStorage.getItem('dc_mode')||'auto';h.dataset.skin=sk;h.classList.toggle('dk',sk==='nacht'||m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){document.documentElement.dataset.skin='natur'}</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <style>
 .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -38,10 +39,10 @@ a{color:inherit}
 .acts{display:flex;gap:8px;align-items:center}
 nav{display:flex;gap:4px;overflow-x:auto;order:3;flex-basis:100%;scrollbar-width:none}
 nav a{flex:none;padding:8px 12px;border-radius:99px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
-nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+nav a[aria-current=page]{background:var(--field);color:var(--fink)}
 @media(min-width:900px){nav{order:0;flex-basis:auto}.brand{margin-right:12px}.acts{margin-left:auto}}
 .btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
-.btn.pri{background:var(--A);color:var(--Ai);border-color:var(--A)}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.ghost{border-color:var(--line)}
+.btn.pri{background:var(--Bt,var(--A));color:var(--Bti,var(--Ai));border-color:var(--Bt,var(--A))}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.ghost{border-color:var(--line)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 input,select,textarea{min-height:44px;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
 textarea{min-height:110px}
@@ -109,7 +110,7 @@ tr[data-edit]{cursor:pointer}tr[data-edit]:hover td{background:var(--card)}
 .skin[aria-pressed=true]{border-color:var(--A)}
 .sw{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sw span{border-radius:10px;min-height:96px;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:inset 0 0 0 1px rgb(0 0 0/.08)}
 .sw b{font:500 14px/1.2 Inter,sans-serif}.sw small{font:12px ui-monospace,monospace;opacity:.85}
-.skin .nm{font-size:28px;line-height:1}.skin .nm i{font:600 12px Inter,sans-serif;font-style:normal;background:var(--A);color:var(--Ai);padding:2px 8px;border-radius:99px;vertical-align:middle}
+.skin .nm{font:700 24px/1 'Space Grotesk',sans-serif}.skin .nm i{font:600 12px Inter,sans-serif;font-style:normal;background:var(--A);color:var(--Ai);padding:2px 8px;border-radius:99px;vertical-align:middle}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .chip{min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -407,19 +408,18 @@ function vErtr(){const I=[...(S.income||[])].sort((a,b)=>a.d<b.d?1:-1),by=incAgg
 <section class="wrap sec"><div class="sec-h"><h2>Nach <em>Wertpapier</em></h2><button class="btn sm pri" data-act="add-inc">+ Ertrag</button></div>
 ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Wertpapier</th><th class="n">12 Monate</th><th class="n">Gesamt</th><th class="n">Zahlungen</th><th class="n">Rendite 12 M</th></tr></thead><tbody>${rows.map(e=>{const v=valOf(e.isin);return `<tr><td><b>${esc(e.name)}</b><small>${esc(e.isin||'')}</small></td><td class="n">${eur(e.l12,2)}</td><td class="n">${eur(e.tot,2)}</td><td class="n">${e.n}</td><td class="n">${v&&e.l12?pctU(e.l12/v,2):'–'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Dividenden erfasst. Den Trade-Republic-Transaktionsexport unter „Daten“ hochladen oder „+ Ertrag“ antippen.</p>'}</section>
 <section class="wrap sec"><h2>Letzte <em>Zahlungen</em></h2>${I.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Was</th><th class="n">Brutto</th><th class="n">Steuer</th><th class="n">Netto</th></tr></thead><tbody>${I.slice(0,30).map(x=>`<tr data-edit="inc" data-id="${esc(x.id)}" tabindex="0"><td>${dDE(x.d)}</td><td><b>${esc(x.name||KIND[x.k])}</b><small>${esc(KIND[x.k]||'')} · ${esc(depName(x.depot))}</small></td><td class="n">${eur(num(x.brutto),2)}</td><td class="n">${eur(num(x.steuer),2)}</td><td class="n"><b>${eur((num(x.brutto)||0)+(num(x.steuer)||0),2)}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Zahlungen.</p>'}</section>`}
-const SKINS=[{id:'loft',n:'Loft',t:'Warm und kräftig, große Schrift',f:'Anton',c:[['Cocoa','#3A1D12'],['Cream','#F3E4D0'],['Aqua','#19D3E6']]},
- {id:'galerie',n:'Galerie',t:'Ruhig, elegant, ein roter Akzent',f:'Instrument Serif',c:[['Anthrazit','#2A2A2A'],['Mondsilber','#C0C0C0'],['Signalrot','#F00A0A']]},
- {id:'natur',n:'Natur',t:'Erdtöne, wirkt natürlich',f:'Instrument Serif',c:[['Walnuss','#5A3E2B'],['Salbeigrün','#87A96B'],['Bernstein','#FF8A00']]},
- {id:'nacht',n:'Nacht',t:'Immer dunkel, leuchtender Akzent',f:'Instrument Serif',c:[['Tiefschwarz','#050505'],['Amethyst','#3B0A6B'],['Neoncyan','#00E5FF']]},
- {id:'anchovy',n:'Anchovy',t:'Retro, Pflaume und Popcorn',f:'Instrument Serif',c:[['Chocolate Plum','#3D2B2E'],['Popcorn','#F8DE8D'],['Cerulean','#98B4D4']]},
- {id:'klassik',n:'Klassik',t:'Schwarz-weiß mit Mint',f:'Space Grotesk',c:[['Schwarz','#0B0B0B'],['Weiß','#FFFFFF'],['Mint','#B8F5D0']]}];
+const SKINS=[{id:'natur',n:'Natur',t:'Grün führt, Bernstein nur als Tupfer',c:[['Salbei dunkel','#435A36'],['Walnuss','#5A3E2B'],['Creme','#F4ECE1']]},
+ {id:'galerie',n:'Galerie',t:'Anthrazit und Silber, Rot nur gedämpft',c:[['Anthrazit','#2A2A2A'],['Mondsilber','#C8C8C8'],['Rubin','#A63D40']]},
+ {id:'anchovy',n:'Anchovy',t:'Pflaume, Popcorn, ruhiges Blau',c:[['Chocolate Plum','#3D2B2E'],['Popcorn','#F8DE8D'],['Cerulean','#98B4D4']]},
+ {id:'mint',n:'Mint',t:'Hell, wenig Schwarz, Mint als Fläche',c:[['Mint','#B8F5D0'],['Graphit','#1F2B28'],['Smaragd','#0F7B63']]},
+ {id:'nacht',n:'Nacht',t:'Immer dunkel, leuchtender Akzent',c:[['Tiefschwarz','#050505'],['Amethyst','#3B0A6B'],['Neoncyan','#00E5FF']]}];
 const onCol=h=>{const n=parseInt(h.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;return(.299*r+.587*g+.114*b)>150?'#141414':'#ffffff'};
-const curSkin=()=>document.documentElement.dataset.skin||'loft';let mode='auto';try{mode=localStorage.getItem('dc_mode')||'auto'}catch(e){}
+const curSkin=()=>document.documentElement.dataset.skin||'natur';let mode='auto';try{mode=localStorage.getItem('dc_mode')||'auto'}catch(e){}
 function applyLook(){const h=document.documentElement,sk=curSkin();h.classList.toggle('dk',sk==='nacht'||mode==='dark'||(mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches));try{localStorage.setItem('dc_skin',sk);localStorage.setItem('dc_mode',mode)}catch(e){}}
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{applyLook()});
 function vDesign(){const sk=curSkin();return `<section class="wrap sec"><div class="sec-h"><h2>Farben und <em>Schrift</em></h2><span class="mut">Zwei Farben setzen die Stimmung, die dritte setzt den Akzent.</span></div>
 <div class="chips" role="group" aria-label="Hell oder dunkel">${[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,t])=>`<button class="chip" data-act="mode" data-id="${k}" aria-pressed="${mode===k}">${t}</button>`).join('')}${sk==='nacht'?'<span class="mut" style="align-self:center">Nacht ist immer dunkel.</span>':''}</div>
-<div class="skins">${SKINS.map(x=>`<button class="skin" data-act="skin" data-id="${x.id}" aria-pressed="${x.id===sk}"><span class="sw">${x.c.map(([n,h])=>`<span style="background:${h};color:${onCol(h)}"><b>${n}</b><small>${h}</small></span>`).join('')}</span><span class="nm" style="font-family:'${x.f}',serif">${x.n}${x.id===sk?' <i>aktiv</i>':''}</span><small class="mut">${x.t}</small></button>`).join('')}</div></section>`}
+<div class="skins">${SKINS.map(x=>`<button class="skin" data-act="skin" data-id="${x.id}" aria-pressed="${x.id===sk}"><span class="sw">${x.c.map(([n,h])=>`<span style="background:${h};color:${onCol(h)}"><b>${n}</b><small>${h}</small></span>`).join('')}</span><span class="nm">${x.n}${x.id===sk?' <i>aktiv</i>':''}</span><small class="mut">${x.t}</small></button>`).join('')}</div></section>`}
 const VIEWS={design:vDesign,uebersicht:vOver,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
 const curView=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'uebersicht'};
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
