@@ -13,6 +13,12 @@ Persönliches Vermögens-Dashboard. Antworten und Texte auf Deutsch, kurz und oh
 - `.github/workflows/update.yml` – werktags alle 30 Min. und bei jedem Push: Kurse holen, einmal
   täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
 
+## Design
+
+Fest: „Lime hell“ – Anthrazit #383D46 (Kopfbereich, Text), Blaugrau #A3A8BA/#EDEFF3 (Hintergrund),
+Neonlime #D2FF19 als Akzent (auf hellem Grund #5C7A00). Schrift: Space Grotesk (Überschriften, Zahlen) + Inter.
+Keine Farbauswahl mehr in der App.
+
 ## Datenschutz
 
 Das Repo ist öffentlich. **Keine Stückzahlen, Beträge, Kontostände oder Depotnummern ins Repo.**
