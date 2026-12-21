@@ -14,7 +14,7 @@ Persönliches Vermögens-Dashboard. Antworten und Texte auf Deutsch, kurz und oh
 - `site/data/history.json` – Wochenschlusskurse 6 Jahre (`w`, `p`, `cur`, `isin`), wird pro Lauf erzeugt bzw.
   einmal täglich neu geholt (sonst von der Seite übernommen, `PAGES_URL`). Nicht im Repo eingecheckt.
 - `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm.
-- `.github/workflows/update.yml` – werktags alle 30 Min. und bei jedem Push: Kurse holen, einmal
+- `.github/workflows/update.yml` – werktags ca. alle 30 Min. (Minute 7 und 37, 6–21 Uhr UTC; GitHub verzögert oder lässt Läufe aus) und bei jedem Push: Kurse holen, einmal
   täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
 
 ## Design

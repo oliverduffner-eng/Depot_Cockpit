@@ -3,7 +3,7 @@ name: Kurse aktualisieren
 on:
   schedule:
     # Werktags alle 30 Minuten von 08:00 bis 22:30 Uhr (MEZ). GitHub startet Zeitpläne oft mit Verzögerung.
-    - cron: "*/30 7-21 * * 1-5"
+    - cron: "7,37 6-21 * * 1-5"
   workflow_dispatch:
   push:
     branches: [main]
