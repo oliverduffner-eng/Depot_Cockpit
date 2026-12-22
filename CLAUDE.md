@@ -51,6 +51,15 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 - Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant.
 - Wochenpunkte werden durch echte Tagesstände ersetzt (±3 Tage). Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
 
+## Kurse beim Öffnen anstoßen
+
+GitHub-Zeitpläne laufen unzuverlässig (teils 2 Läufe am Tag). Deshalb kann das Cockpit den Workflow selbst starten:
+Fine-grained Token (nur dieses Repo, Actions: Read and write) liegt **nur im Gerät** unter `localStorage['dc_gh']`
+(nicht in `dc_s`, nicht in Sicherungen). Beim Öffnen/Zurückkehren: sind die Kurse älter als 30 Min. und der letzte
+Anstoß (`dc_ghT`) älter als 12 Min., `POST /repos/{REPO}/actions/workflows/update.yml/dispatches` (ref main),
+dann `market.json` alle 20 s neu laden, bis `updated` wechselt (max. 7 Min.). „Kurse laden“ stößt sofort an.
+401/403/404 → Hinweis, Schlüssel neu eintragen.
+
 ## Importe (Reiter „Daten“)
 
 - Depot-CSV (Comdirect, Smartbroker+ u. a.): Spalten werden per Überschrift erkannt (`ROLE`-Liste).

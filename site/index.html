@@ -265,6 +265,24 @@ async function loadMD(manual){try{const r=await fetch('data/market.json?t='+Date
   MD={updated:j.updated||null,fx:j.fx||{},q:j.q||{},missing:Array.isArray(j.missing)?j.missing:[]};mdErr='';save()}
   catch(e){mdErr='Kursdatei nicht erreichbar.'}
   render();if(manual)toast(mdErr||(MD.updated?'Kurse vom '+tDE(MD.updated):'Noch keine Kurse – der erste Lauf auf GitHub steht aus.'))}
+/* ---------- Kurse beim Öffnen anstoßen (GitHub, Schlüssel nur auf diesem Gerät) ---------- */
+const GHK='dc_gh',GHT='dc_ghT';let ghBusy=false;
+const ghTok=()=>{try{return localStorage.getItem(GHK)||''}catch(e){return ''}};
+const mdAge=()=>MD.updated?(Date.now()-Date.parse(MD.updated))/6e4:Infinity;
+function paintGh(){const b=document.querySelector('.acts [data-act=reload]');if(b){b.textContent=ghBusy?'Kurse kommen …':'Kurse laden';b.disabled=ghBusy}}
+async function ghTrigger(manual){const tok=ghTok();if(!tok||!REPO||ghBusy)return 'skip';let last=0;try{last=+localStorage.getItem(GHT)||0}catch(e){}
+  const prev=MD.updated;if(Date.now()-last<(manual?2:12)*6e4){if(manual)ghPoll(prev);return 'recent'}
+  ghBusy=true;paintGh();
+  try{const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/update.yml/dispatches`,{method:'POST',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({ref:'main'})});
+    if(r.status!==204){ghBusy=false;paintGh();const auth=[401,403,404].includes(r.status);toast(auth?'GitHub-Schlüssel ungültig, abgelaufen oder ohne Rechte. Unter „Daten“ neu eintragen.':'GitHub antwortet nicht ('+r.status+'). Später noch einmal.');return auth?'auth':'err'}
+    try{localStorage.setItem(GHT,String(Date.now()))}catch(e){}
+    if(manual)toast('Kurse werden geholt. Das dauert 2 bis 3 Minuten.');ghPoll(prev);return 'ok'}
+  catch(e){ghBusy=false;paintGh();toast('GitHub nicht erreichbar. Später noch einmal.');return 'err'}}
+async function ghPoll(prev){ghBusy=true;paintGh();const t0=Date.now();
+  while(Date.now()-t0<7*6e4){await new Promise(r=>setTimeout(r,20000));await loadMD();if(MD.updated&&MD.updated!==prev){ghBusy=false;paintGh();toast('Kurse aktualisiert: '+tDE(MD.updated));return}}
+  ghBusy=false;paintGh();toast('GitHub braucht heute länger. Die Kurse kommen beim nächsten Öffnen.')}
+const autoGh=()=>{if(ghTok()&&REPO&&!ghBusy&&mdAge()>30)ghTrigger(false)};
+async function reloadClick(){if(!ghTok()||!REPO)return loadMD(true);await loadMD();if(mdAge()>5)ghTrigger(true);else toast('Kurse vom '+tDE(MD.updated))}
 function rate(c){c=(c||'EUR').toUpperCase();if(c==='EUR')return 1;if(c==='GBX'){const g=rate('GBP');return ok(g)?g/100:null}
   const m=num(S.set.man?.[c]);if(ok(m))return m;const f=MD.fx?.[c];return ok(f)?f:null}
 const depName=id=>S.depots.find(d=>d.id===id)?.name||'Ohne Depot';
@@ -398,6 +416,11 @@ ${S.metals.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stüc
 function vDaten(){const dep=imp.dep||(S.depots[0]?.id||'');const miss=missingSyms(),bad=miss.filter(s=>MD.missing.includes(s)),add=miss.filter(s=>!MD.missing.includes(s));let saved='';try{saved=localStorage.getItem('dc_saved')||''}catch(e){}
   return `<section class="wrap sec"><h2>Deine <em>Daten</em></h2>
 ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':`<div class="box"><h3>Als App auf den Home-Bildschirm</h3><p style="margin:0"><b>iPhone:</b> Seite in Safari öffnen, Teilen-Symbol, „Zum Home-Bildschirm“. <b>Android:</b> In Chrome Menü (drei Punkte), „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. Danach startet das Cockpit ohne Browserleiste. Deine Daten bleiben dabei im selben Browser.</p></div>`}
+${REPO?`<div class="box"><h3>Kurse beim Öffnen holen</h3>${ghTok()?`<p style="margin:0"><b>Aktiv auf diesem Gerät.</b> Sind die Kurse älter als 30 Minuten, startet das Cockpit beim Öffnen die Aktualisierung auf GitHub. Nach 2 bis 3 Minuten sind sie da. „Kurse laden“ oben startet sie sofort.</p>
+<div class="tools"><button class="btn sm pri" data-act="gh-now">Jetzt Kurse holen</button><button class="btn sm ghost" data-act="gh-del">Schlüssel entfernen</button></div>`:`<p style="margin:0">GitHub aktualisiert die Kurse nach Zeitplan nur unzuverlässig. Mit einem Schlüssel stößt das Cockpit die Aktualisierung selbst an, sobald du es öffnest. Der Schlüssel darf nur das, bleibt auf diesem Gerät und kommt nicht in die Sicherungsdatei.</p>
+<ol style="margin:0;padding-left:20px;display:grid;gap:4px"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a> (Fine-grained token).</li><li>Name: Depot-Cockpit. Expiration: 1 Jahr.</li><li>Repository access: „Only select repositories“, dann <b>${esc(REPO.split('/')[1])}</b>.</li><li>Permissions, Repositories: „Actions“ auf <b>Read and write</b>.</li><li>„Generate token“, Schlüssel kopieren und hier einfügen.</li></ol>
+<div class="grid2"><label>GitHub-Schlüssel<input id="ghtok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label><div style="align-self:end"><button class="btn pri" data-act="gh-save">Speichern und testen</button></div></div>`}
+<p class="mut" style="margin:0;font-size:14px">Gilt pro Gerät: am Mac und am iPhone in der App vom Home-Bildschirm jeweils einmal eintragen.</p></div>`:''}
 <div class="box"><h3>Bestand per CSV importieren</h3>
 <p class="mut" style="margin:0">Depotübersicht als CSV aus Comdirect, Smartbroker+ oder einem anderen Broker hochladen. Bei Trade Republic geht der Transaktionsexport: daraus werden Bestand, Einstand, Kontostand und Dividenden berechnet. Erkannt werden Spalten wie Bezeichnung, ISIN, Stück, Kurs, Wert/Kurswert, Währung und Einstandswert.</p>
 ${S.depots.length?`<div class="grid2"><label>Ziel-Depot<select id="impdep">${S.depots.map(d=>`<option value="${esc(d.id)}" ${d.id===dep?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label>CSV-Datei<input type="file" id="impfile" accept=".csv,.txt,text/csv,text/plain"></label></div>
@@ -695,7 +718,12 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   if(!a){const r=e.target.closest('[data-edit]');if(r)editRow(r);return}
   const act=a.dataset.act,id=a.dataset.id;
   if(act==='own'){ensureOwn();if(!S.depots.length)depForm()}
-  else if(act==='reload')loadMD(true);
+  else if(act==='reload')reloadClick();
+  else if(act==='gh-save'){const v=($('#ghtok')?.value||'').trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('Das sieht nicht nach einem GitHub-Schlüssel aus (beginnt mit github_pat_).');return}
+    try{localStorage.setItem(GHK,v);localStorage.removeItem(GHT)}catch(err){toast('Speichern nicht möglich.');return}
+    ghTrigger(true).then(r=>{if(r==='auth'){try{localStorage.removeItem(GHK)}catch(err){}render(true)}else if(r==='ok'){render(true)}})}
+  else if(act==='gh-del'){try{localStorage.removeItem(GHK);localStorage.removeItem(GHT)}catch(err){}toast('Schlüssel entfernt.');render(true)}
+  else if(act==='gh-now')ghTrigger(true);
   else if(act==='vseg'){vSeg=id;render(true)}
   else if(act==='vrng'){vRng=id;render(true)}
   else if(act==='ics'){try{const b=new Blob([icsText()],{type:'text/calendar'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='depot-cockpit-monatsende.ics';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Kalendereintrag geladen. Öffnen und hinzufügen.')}catch(err){toast('Download nicht möglich.')}}
@@ -737,9 +765,9 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]
   else if(k==='fx'){mutate(()=>{for(const c of ['USD','CHF','GBP','CAD','DKK']){const v=num(fd.get(c));if(ok(v)&&v>0)S.set.man[c]=1/v;else delete S.set.man[c]}},'Wechselkurse gespeichert')}});
 
 render(true);
-loadMD();
-setInterval(()=>{if(document.visibilityState==='visible')loadMD()},5*60*1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadMD()});
+loadMD().then(autoGh);
+setInterval(()=>{if(document.visibilityState==='visible'&&!ghBusy)loadMD()},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!ghBusy)loadMD().then(autoGh)});
 }
 </script>
 </body>
