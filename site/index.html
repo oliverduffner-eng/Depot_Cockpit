@@ -409,7 +409,8 @@ function vMetal(){const c=calc();const gS=spot('gold'),sS=spot('silver');let gG=
 <div class="side"><h2><em>Preise</em></h2><div class="dhead" style="margin:0"><div class="stat"><span>Gold je oz</span><b>${eur(gS)}</b><small class="mut">${eur(ok(gS)?gS/OZ:null,2)} je g</small></div><div class="stat"><span>Silber je oz</span><b>${eur(sS,2)}</b><small class="mut">${eur(ok(sS)?sS/OZ:null,3)} je g</small></div></div>
 <p class="mut" style="margin:0">Kommt automatisch aus der Kursdatei. Ein eingetragener Wert hat Vorrang.</p>
 <form class="grid2" data-form="spot"><label>Gold EUR/oz (manuell)<input name="XAU" inputmode="decimal" value="${esc(numIn(num(S.set.man.XAU)))}" placeholder="leer = automatisch"></label><label>Silber EUR/oz (manuell)<input name="XAG" inputmode="decimal" value="${esc(numIn(num(S.set.man.XAG)))}" placeholder="leer = automatisch"></label><label>Ankaufsabschlag Gold %<input name="hcGold" inputmode="decimal" value="${esc(numIn(num(S.set.hcGold)))}" placeholder="0"></label><label>Ankaufsabschlag Silber %<input name="hcSilver" inputmode="decimal" value="${esc(numIn(num(S.set.hcSilver)))}" placeholder="0"></label><div><button class="btn" type="submit">Übernehmen</button></div></form></div></section>
-<section class="wrap sec"><div class="sec-h"><h2>Münzen und <em>Barren</em></h2><button class="btn sm pri" data-act="add-metal">+ Münze/Barren</button></div>
+<section class="wrap sec"><div class="sec-h"><h2>Münzen und <em>Barren</em></h2><button class="btn sm pri" data-act="add-metal">+ Münze/Barren</button><label class="btn sm ghost" style="display:inline-flex;color:var(--ink);font-size:14px">CSV hochladen<input type="file" id="metfile" accept=".csv,.txt,text/csv,text/plain" hidden></label><button class="btn sm ghost" data-act="mcsv">CSV-Vorlage</button></div>
+${metalPreview()}
 <div class="presets" style="margin-bottom:14px">${PRESETS.map((p,i)=>`<button class="btn sm ghost" data-act="preset" data-i="${i}">${esc(p[0])}</button>`).join('')}</div>
 ${S.metals.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stück</th><th class="n">Anzahl</th><th class="n">Feingewicht</th><th class="n">Wert</th><th class="n">Kaufpreis</th><th class="n">G/V</th></tr></thead><tbody>${S.metals.map(m=>{const v=mval(m),g=ok(v)&&ok(m.cost)?v-m.cost:null;return `<tr data-edit="metal" data-id="${esc(m.id)}" tabindex="0"><td><b>${esc(m.name)}</b><small>${m.metal==='gold'?'Gold':'Silber'}${m.d?' · gekauft '+dDE(m.d):' · Kaufdatum fehlt'}</small></td><td class="n">${fmt(m.n,0)}</td><td class="n">${fmt((m.g||0)*(m.n||0),2)} g<small>${fmt(m.g,2)} g je Stück</small></td><td class="n"><b>${eur(v)}</b></td><td class="n">${eur(m.cost)}</td><td class="n ${cls(g)}">${eur(g)}<small>${pct(ok(g)&&m.cost?g/m.cost:null)}</small></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Münzen oder Barren erfasst. Oben eine Vorlage antippen.</p>'}</section>`}
 
@@ -673,7 +674,32 @@ function parseTRX(rows){const H=rows[0].map(x=>String(x).trim().toLowerCase()),i
     out.push({name:h.name||sym,isin,qty:+h.sh.toFixed(6),price:null,value:null,cur:null,cost:+h.cost.toFixed(2),sym:cr?csym(sym):'',type:cr?'krypto':h.cls==='FUND'?'etf':'aktie'})}
   const ledger={asOf:last,ev,sp,cf:[...cfm].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,[a,b]])=>[d,+a.toFixed(2),+b.toFixed(2)]),nm,sy};
   out.sort((a,b)=>b.cost-a.cost);return out.length?{rows:out,cash:+cash.toFixed(2),asOf:last,trx:true,income:inc,ledger}:{err:'Im Transaktionsexport wurden keine offenen Positionen gefunden.'}}
+/* Edelmetall-CSV: Metall;Bezeichnung;Gramm je Stück;Anzahl;Kaufpreis gesamt EUR;Kaufdatum */
+let mimp=null;
+function dateIn(v){v=String(v||'').trim();let m=v.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);if(!m)return '';const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
+function parseMetals(rows){let hi=-1,ix=null;
+  for(let i=0;i<Math.min(rows.length,20);i++){const h=rows[i].map(x=>String(x).trim().toLowerCase()),f=re=>h.findIndex(x=>re.test(x));
+    const m={metal:f(/^(metall|edelmetall|art|sorte)/),name:f(/(bezeichnung|name|produkt|münze|stück$)/),g:f(/(gramm|gewicht|^g$|^g je)/),oz:f(/(unze|^oz)/),n:f(/^(anzahl|stückzahl|menge|stk)/),cost:f(/(kaufpreis|einstand|kosten|preis gesamt)/),d:f(/(kaufdatum|^datum)/)};
+    if(m.metal>=0&&(m.g>=0||m.oz>=0)){hi=i;ix=m;break}}
+  if(hi<0)return null;const out=[];
+  for(const r of rows.slice(hi+1)){const v=k=>ix[k]>=0?String(r[ix[k]]??'').trim():'';const mt=v('metal').toLowerCase(),metal=/gold/.test(mt)?'gold':/silber|silver/.test(mt)?'silver':null;
+    let g=num(v('g'));if(!ok(g)&&ok(num(v('oz'))))g=num(v('oz'))*OZ;if(!metal||!ok(g)||g<=0)continue;const n=num(v('n')),cost=num(v('cost'));
+    out.push({metal,name:v('name')||(metal==='gold'?'Gold':'Silber'),g:+g.toFixed(4),n:ok(n)&&n>0?n:1,cost:ok(cost)?+cost.toFixed(2):null,d:dateIn(v('d'))})}
+  return out.length?{metals:out}:{err:'Edelmetall-Tabelle erkannt, aber keine gültige Zeile. Nötig sind Metall (Gold oder Silber) und Gramm je Stück.'}}
+function metalPreview(){if(!mimp)return '';if(mimp.err)return `<div class="box"><p class="err" style="margin:0">${esc(mimp.err)}</p><div class="tools"><button class="btn sm ghost" data-act="mimp-cancel">Schließen</button></div></div>`;
+  const tc=mimp.metals.reduce((a,m)=>a+(m.cost||0),0);
+  return `<div class="box"><h3>${mimp.metals.length} Edelmetall-Posten erkannt${mimp.src?' aus '+esc(mimp.src):''}</h3><div class="scroll"><table class="stack"><thead><tr><th>Stück</th><th class="n">Anzahl</th><th class="n">g je Stück</th><th class="n">Kaufpreis</th><th class="n">Kaufdatum</th></tr></thead><tbody>${mimp.metals.map(m=>`<tr><td><b>${esc(m.name)}</b><small>${m.metal==='gold'?'Gold':'Silber'}</small></td><td class="n">${fmt(m.n,0)}</td><td class="n">${fmt(m.g,m.g<10?4:2)}</td><td class="n">${eur(m.cost,2)}</td><td class="n">${esc(dDE(m.d))}</td></tr>`).join('')}</tbody></table></div>
+<p style="margin:0">Kaufpreis gesamt <b>${eur(tc,2)}</b></p>
+${S.metals.length?`<div class="radio"><label><input type="radio" name="mimpmode" value="merge" checked>Ergänzen (gleiche Posten bekommen nur Kaufdatum und Kaufpreis aus der Datei)</label><label><input type="radio" name="mimpmode" value="replace">Alle bisherigen ${S.metals.length} Posten ersetzen</label></div>`:''}
+<div class="tools"><button class="btn pri" data-act="mimp-apply">Übernehmen</button><button class="btn ghost" data-act="mimp-cancel">Verwerfen</button></div></div>`}
+function applyMetals(mode){if(!mimp?.metals)return;let added=0,upd=0,same=0;
+  mutate(()=>{if(mode==='replace')S.metals=[];
+    for(const m of mimp.metals){const ex=S.metals.find(x=>x.metal===m.metal&&String(x.name).trim().toLowerCase()===String(m.name).trim().toLowerCase()&&Math.abs((x.g||0)-m.g)<.001&&x.n===m.n);
+      if(!ex){S.metals.push({...m,id:uid()});added++;continue}
+      let ch=false;if(m.d&&ex.d!==m.d){ex.d=m.d;ch=true}if(ok(m.cost)&&ex.cost!==m.cost){ex.cost=m.cost;ch=true}ch?upd++:same++}});
+  toast([added&&`${added} neu`,upd&&`${upd} aktualisiert`,same&&`${same} unverändert`].filter(Boolean).join(', ')+'.',true);mimp=null;render(true)}
 function parseImport(text){const rows=splitCSV(text);let hi=-1,map=null;
+  {const mt=parseMetals(rows);if(mt)return mt}
   if(rows.length&&rows[0].some(x=>/^transaction_id$/i.test(String(x).trim()))&&rows[0].some(x=>/^shares$/i.test(String(x).trim())))return parseTRX(rows);
   for(let i=0;i<Math.min(rows.length,60);i++){const m=mapHeader(rows[i]);if(m.qty!=null&&(m.name!=null||m.isin!=null)){hi=i;map=m;break}}
   if(hi<0)return{err:'Keine Kopfzeile mit Stückzahl und Name oder ISIN gefunden. Erwartet werden Spalten wie „Bezeichnung“, „ISIN“, „Stück“.'};
@@ -719,6 +745,10 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   const act=a.dataset.act,id=a.dataset.id;
   if(act==='own'){ensureOwn();if(!S.depots.length)depForm()}
   else if(act==='reload')reloadClick();
+  else if(act==='mimp-apply'){ensureOwn();applyMetals(document.querySelector('input[name=mimpmode]:checked')?.value||'merge')}
+  else if(act==='mimp-cancel'){mimp=null;render(true)}
+  else if(act==='mcsv'){const rows=[['Metall','Bezeichnung','Gramm je Stück','Anzahl','Kaufpreis gesamt EUR','Kaufdatum']].concat((S.metals.length&&!sample?S.metals:[{metal:'gold',name:'Krügerrand 1 oz',g:31.1035,n:1,cost:null,d:today()}]).map(m=>[m.metal==='gold'?'Gold':'Silber',m.name,numIn(m.g),String(m.n),ok(m.cost)?numIn(m.cost):'',m.d?dDE(m.d):'']));
+    const csv='\uFEFF'+rows.map(r=>r.map(x=>/[;"\n]/.test(x)?'"'+String(x).replace(/"/g,'""')+'"':x).join(';')).join('\r\n');const b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='edelmetall.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
   else if(act==='gh-save'){const v=($('#ghtok')?.value||'').trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('Das sieht nicht nach einem GitHub-Schlüssel aus (beginnt mit github_pat_).');return}
     try{localStorage.setItem(GHK,v);localStorage.removeItem(GHT)}catch(err){toast('Speichern nicht möglich.');return}
     ghTrigger(true).then(r=>{if(r==='auth'){try{localStorage.removeItem(GHK)}catch(err){}render(true)}else if(r==='ok'){render(true)}})}
@@ -738,7 +768,7 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   else if(act==='add-inc'){ensureOwn();if(needDep(()=>incForm()))incForm()}
   else if(act==='edit-dep'){if(sample){toast('Beispieldaten sind nicht bearbeitbar.');return}depForm(S.depots.find(d=>d.id===id))}
   else if(act==='imp-for'){if(id)imp.dep=id}
-  else if(act==='imp-text'){const t=$('#imptext')?.value||'';imp.dep=$('#impdep')?.value||imp.dep;const r=parseImport(t);imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.income=r.income||null;imp.ledger=r.ledger||null;imp.src='eingefügtem Text';render(true)}
+  else if(act==='imp-text'){const t=$('#imptext')?.value||'';imp.dep=$('#impdep')?.value||imp.dep;const r=parseImport(t);if(r.metals){mimp={...r,src:'eingefügtem Text'};location.hash='edelmetall';render(true);return}imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.income=r.income||null;imp.ledger=r.ledger||null;imp.src='eingefügtem Text';render(true)}
   else if(act==='imp-apply'){ensureOwn();if(!needDep())return;imp.dep=$('#impdep')?.value||imp.dep;imp.mode=document.querySelector('input[name=impmode]:checked')?.value||'replace';applyImport()}
   else if(act==='imp-cancel'){imp.rows=null;imp.err=null;render(true)}
   else if(act==='copy-syms'){copy(missingSyms().filter(s=>!MD.missing.includes(s)).join('\n'),'Kürzel kopiert.')}
@@ -755,7 +785,8 @@ document.addEventListener('pointerout',e=>{const ch=e.target.closest?.('.chart')
 document.addEventListener('focusin',e=>{if(e.target.classList?.contains('chart')&&CH)chartAt(e.target,CH.i??CH.t.length-1)});
 document.addEventListener('input',e=>{if(e.target.id==='pfilter'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#ptab tbody tr').forEach(tr=>{tr.style.display=!q||tr.dataset.f.includes(q)?'':'none'})}});
 document.addEventListener('change',async e=>{const t=e.target;
-  if(t.id==='impfile'&&t.files?.[0]){const f=t.files[0];imp.dep=$('#impdep')?.value||imp.dep;try{const txt=await readFile(f);const r=parseImport(txt);imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.income=r.income||null;imp.ledger=r.ledger||null;imp.src=f.name}catch(err){imp.err='Datei konnte nicht gelesen werden.'}render(true)}
+  if(t.id==='metfile'&&t.files?.[0]){const f=t.files[0];try{const r=parseImport(await readFile(f));mimp=r.metals?{...r,src:f.name}:{err:r.err&&/Edelmetall/.test(r.err)?r.err:'In der Datei wurde keine Edelmetall-Tabelle gefunden. Kopfzeile: Metall;Bezeichnung;Gramm je Stück;Anzahl;Kaufpreis gesamt EUR;Kaufdatum'}}catch(err){mimp={err:'Datei konnte nicht gelesen werden.'}}t.value='';render(true)}
+  if(t.id==='impfile'&&t.files?.[0]){const f=t.files[0];imp.dep=$('#impdep')?.value||imp.dep;try{const txt=await readFile(f);const r=parseImport(txt);if(r.metals){mimp={...r,src:f.name};location.hash='edelmetall';render(true);return}imp.rows=r.rows||null;imp.err=r.err||null;imp.cash=r.cash;imp.asOf=r.asOf;imp.trx=!!r.trx;imp.income=r.income||null;imp.ledger=r.ledger||null;imp.src=f.name}catch(err){imp.err='Datei konnte nicht gelesen werden.'}render(true)}
   else if(t.id==='restfile'&&t.files?.[0]){try{restoreFrom(await t.files[0].text())}catch(err){toast('Datei konnte nicht gelesen werden.')}}
   else if(t.id==='impdep'){imp.dep=t.value}
   else if(t.name==='impmode'){imp.mode=t.value}});

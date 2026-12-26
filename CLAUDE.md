@@ -66,6 +66,8 @@ dann `market.json` alle 20 s neu laden, bis `updated` wechselt (max. 7 Min.). �
 - Trade-Republic-Transaktionsexport (`transaction_id`, `shares`, …): `parseTRX()` rechnet Bestand,
   Einstand (gleitender Durchschnitt inkl. Gebühren), Kontostand (Summe amount+fee+tax) und
   Dividenden/Zinsen/Steuerkorrekturen. Splits, Umtausch (MERGER/EXCHANGE) und Abschreibungen werden berücksichtigt.
+- Edelmetall-CSV (Reiter „Edelmetall“ → „CSV hochladen“, auch über „Daten“ erkannt): `Metall;Bezeichnung;Gramm je Stück;Anzahl;Kaufpreis gesamt EUR;Kaufdatum`
+  (statt Gramm auch `Unzen`). Ergänzen: gleicher Posten (Metall, Name, g, Anzahl) bekommt nur Datum/Kaufpreis. „CSV-Vorlage“ lädt den aktuellen Bestand als CSV.
 - Sicherung (JSON): „Ergänzen“ führt Depots nach Namen zusammen, „Ersetzen“ überschreibt alles.
 
 ## Testen
