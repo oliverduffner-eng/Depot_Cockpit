@@ -46,6 +46,7 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
 - `snap`: ein Tagesstand je Tag, an dem das Cockpit mit Kursen geöffnet bzw. gespeichert wird (`takeSnap()`),
   Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id`, Gold `G`, Silber `S`, weitere Werte netto `O`.
+  `X:K` = Krypto über alle Depots (Teilmenge der Depots, zählt nicht in Gesamt/Wertpapiere; `c` = Einstand). Reiter „Krypto“: `vKrypto()`.
 - `tx[depotId]`: aus dem TR-Transaktionsexport. `ev`=[Datum, ISIN, ΔStück, ΔEinstand], `sp`=Splits [Datum, ISIN, Faktor],
   `cf`=[Datum, ΔKonto, ΔEinzahlung] (Einzahlung = CASH-Typen mit INBOUND/OUTBOUND/INPAYMENT/CARD_TRANSACTION …).
   Damit wird der Depotwert pro Woche aus Bestand × Wochenkurs (Splits zurückgerechnet) + Konto bestimmt; Einzahlungen = Netto-Zuflüsse.

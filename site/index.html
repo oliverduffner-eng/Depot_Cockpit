@@ -65,7 +65,7 @@ label small{font-weight:400}
 <circle cx="256" cy="256" r="136" pathLength="100" stroke="#EDEFF3" stroke-dasharray="12 88" stroke-dashoffset="-86"/></g>
 <g transform="translate(180 212) scale(0.6)"><path d="M44 56 C64 42 96 34 124 24 C140 14 160 10 172 18 C180 24 186 30 192 36 C200 38 208 44 214 54 L232 86 Q234 100 218 100 L200 96 C190 100 182 108 176 112 L196 134 L184 142 L160 116 L150 116 L148 142 L132 142 L134 112 C116 110 96 108 82 104 L98 134 L86 142 L66 108 L58 106 L34 130 L22 122 L44 94 C38 82 38 68 44 56 Z" fill="#D2FF19"/><path d="M198 42 C210 30 224 22 244 18 C234 28 226 40 218 54 Z" fill="#D2FF19"/><path d="M46 58 C32 56 22 44 18 26" fill="none" stroke="#D2FF19" stroke-width="8" stroke-linecap="round"/><ellipse cx="17" cy="20" rx="8" ry="11" fill="#D2FF19"/><circle cx="214" cy="68" r="4.5" fill="#383D46"/></g></svg>Depot-Cockpit</div>
 <nav aria-label="Bereiche">
-<a href="#uebersicht">Übersicht</a><a href="#verlauf">Verlauf</a><a href="#depots">Depots</a><a href="#ertraege">Erträge</a><a href="#markt">Markt</a><a href="#watchlist">Watchlist</a><a href="#edelmetall">Edelmetall</a><a href="#daten">Daten</a>
+<a href="#uebersicht">Übersicht</a><a href="#verlauf">Verlauf</a><a href="#depots">Depots</a><a href="#ertraege">Erträge</a><a href="#markt">Markt</a><a href="#watchlist">Watchlist</a><a href="#krypto">Krypto</a><a href="#edelmetall">Edelmetall</a><a href="#daten">Daten</a>
 </nav>
 <div class="acts"><button class="btn pri sm" data-act="reload">Kurse laden</button></div>
 </div></header>
@@ -308,7 +308,7 @@ function calc(){const r={dep:0,kry:0,othBy:{},cash:0,cost:0,gv:0,phys:0,physG:0,
   r.oth=0;r.debt=0;for(const o of S.other||[]){const v=num(o.value)||0;if(o.cat==='kredit'){r.debt+=v;continue}r.oth+=v;add(r.othBy,o.cat||'sonst',v);add(r.byCls,OCAT[o.cat]||'Sonstiges',v);add(r.byCur,'EUR',v)}
   r.total=r.dep+r.cash+r.phys+r.oth-r.debt;r.metal=r.physG+r.physS+r.etcG+r.etcS;return r}
 function consolidated(){const g=new Map();for(const p of S.pos){const k=(p.isin||p.sym||p.name||p.id).toUpperCase();const v=val(p);
-  const e=g.get(k)||{name:p.name,sym:symOf(p),qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
+  const e=g.get(k)||{name:p.name,type:p.type,sym:symOf(p),qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
   e.qty+=p.qty||0;e.v+=v||0;if(ok(p.cost))e.cost+=p.cost;else e.hasCost=false;e.deps.add(depName(p.depot));g.set(k,e)}
   return [...g.values()].sort((a,b)=>b.v-a.v)}
 function wsig(w){const p=eff(w).px;if(!ok(p))return{k:'',t:'Kein Kurs'};
@@ -336,7 +336,7 @@ function vOver(){const c=calc(),T=c.total,sig=signals(),con=consolidated();
 return `<section class="hero"><div class="field">
 <p class="lab">Dein <em>Gesamtvermögen</em></p><div class="big">${eur(T)}</div>
 <p class="${cls(c.gv)}">Gewinn/Verlust ${eur(c.gv)} · ${pct(c.cost?c.gv/c.cost:null)}</p><a class="more" href="#verlauf">Verlauf und Monatsauswertung</a>
-<ul class="kv"><li><span>Wertpapiere in ${S.depots.length} Depot${S.depots.length===1?'':'s'}</span><b>${eur(c.dep-c.kry)}</b></li>${c.kry?`<li><span>Krypto</span><b>${eur(c.kry)}</b></li>`:''}<li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${OCATS.filter(([k])=>c.othBy[k]).map(([k,l])=>`<li><span>${esc(l)}</span><b>${eur(c.othBy[k])}</b></li>`).join('')}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}</ul>
+<ul class="kv"><li><span>Wertpapiere in ${S.depots.length} Depot${S.depots.length===1?'':'s'}</span><b>${eur(c.dep-c.kry)}</b></li>${c.kry?`<li><span><a href="#krypto" style="color:inherit">Krypto</a></span><b>${eur(c.kry)}</b></li>`:''}<li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${OCATS.filter(([k])=>c.othBy[k]).map(([k,l])=>`<li><span>${esc(l)}</span><b>${eur(c.othBy[k])}</b></li>`).join('')}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}</ul>
 <p class="stand" style="margin-top:0">Edelmetall gesamt, also physisch plus Gold- und Silber-ETCs im Depot: <b>${eur(c.metal)}</b> · ${pctU(T?c.metal/T:null)} vom Vermögen. Minen-ETFs zählen nicht dazu.</p>
 <p class="stand">${esc(stand())}${c.noPx?` · ${c.noPx} Position${c.noPx>1?'en':''} ohne Kurs`:''}</p></div>
 <div class="side"><h2><em>Aufteilung</em></h2>${bars(c.byCls,T,['Edelmetall'])}
@@ -478,7 +478,8 @@ function hxPx(sym,i){const v=HX.p[sym]?.[i];if(!ok(v))return null;const r=hxFx(H
 /* Bausteine des Verlaufs: je Depot ('D:id'), Gold 'G', Silber 'S', weitere Werte 'O'. Jeder Punkt: [Wert, eingezahlt] */
 function atomsNow(){const a={};for(const d of S.depots){let v=num(d.cash)||0,c=v;for(const p of S.pos){if(p.depot!==d.id)continue;const w=val(p);if(!ok(w))continue;v+=w;c+=ok(p.cost)?p.cost:w}a['D:'+d.id]=[v,c]}
   a.G=[0,0];a.S=[0,0];for(const m of S.metals){const w=mval(m);if(!ok(w))continue;const k=m.metal==='gold'?'G':'S';a[k][0]+=w;a[k][1]+=ok(m.cost)?m.cost:w}
-  let o=0;for(const x of S.other||[]){const w=num(x.value)||0;o+=x.cat==='kredit'?-w:w}a.O=[o,o];return a}
+  let o=0;for(const x of S.other||[]){const w=num(x.value)||0;o+=x.cat==='kredit'?-w:w}a.O=[o,o];
+  const k=[0,0];for(const p of S.pos){if(p.type!=='krypto')continue;const w=val(p);if(!ok(w))continue;k[0]+=w;k[1]+=ok(p.cost)?p.cost:w}a['X:K']=k;return a}
 const rnd2=v=>Math.round(v*100)/100;
 function takeSnap(){if(sample||!MD.updated)return;const a=atomsNow(),v={},c={};for(const [k,x] of Object.entries(a)){v[k]=rnd2(x[0]);c[k]=rnd2(x[1])}
   const T=today();S.snap=(S.snap||[]).filter(s=>s.d!==T);S.snap.push({d:T,v,c});if(S.snap.length>4000)S.snap.splice(0,S.snap.length-4000)}
@@ -491,16 +492,17 @@ function ledgerFill(dep,L,dates,idx,put,fbNames){const ev=L.ev||[],cf=L.cf||[],s
   for(let j=0;j<dates.length;j++){const D=dates[j],i=idx[j];
     while(e<ev.length&&ev[e][0]<=D){const [,k,ds,dc]=ev[e++];const h=H.get(k)||{sh:0,cost:0};h.sh+=ds;h.cost+=dc;H.set(k,h)}
     while(c<cf.length&&cf[c][0]<=D){cash+=cf[c][1];flow+=cf[c][2];c++}
-    let v=cash;for(const [k,h] of H){if(h.sh<=1e-9)continue;const s=syms[k]??(syms[k]=symFor(k));let px=s?hxPx(s,i):null;
-      if(ok(px)){for(const x of sp)if(x[1]===k&&x[0]>D)px*=x[2];v+=h.sh*px;continue}
-      const m=manual(k);if(ok(m)){v+=h.sh*m;continue}
-      v+=h.cost;if(h.cost>50)fbNames.add(L.nm?.[k]||k)}
-    put(j,v,flow)}}
+    let v=cash,kv=0,kc=0;for(const [k,h] of H){if(h.sh<=1e-9)continue;const s=syms[k]??(syms[k]=symFor(k));let px=s?hxPx(s,i):null,w;
+      if(ok(px)){for(const x of sp)if(x[1]===k&&x[0]>D)px*=x[2];w=h.sh*px}
+      else{const m=manual(k);if(ok(m))w=h.sh*m;else{w=h.cost;if(h.cost>50)fbNames.add(L.nm?.[k]||k)}}
+      v+=w;if(L.sy?.[k]){kv+=w;kc+=h.cost}}
+    put(j,v,flow,kv,kc)}}
 function modelFill(dep,dates,idx,put){const cash=num(dep.cash)||0;let now=cash,c0=cash;
   const it=S.pos.filter(p=>p.depot===dep.id).map(p=>{const v=val(p)||0;now+=v;c0+=ok(p.cost)?p.cost:v;const s=symOf(p),a=s?HX.p[s]:null,f=a?a.findIndex(ok):-1;return{p,v,s:f>=0?s:'',f}});
   let st=0;for(const x of it)if(x.s&&now>0&&x.v/now>=.03)st=Math.max(st,x.f);
-  for(let j=0;j<dates.length;j++){const i=idx[j];if(i<st){put(j,null,null);continue}let v=cash;
-    for(const x of it){const px=x.s?hxPx(x.s,i):null;v+=ok(px)&&ok(x.p.qty)?x.p.qty*px:x.v}put(j,v,c0)}}
+  const kc=it.reduce((a,x)=>a+(x.p.type==='krypto'?(ok(x.p.cost)?x.p.cost:x.v):0),0);
+  for(let j=0;j<dates.length;j++){const i=idx[j];if(i<st){put(j,null,null,null,null);continue}let v=cash,kv=0;
+    for(const x of it){const px=x.s?hxPx(x.s,i):null,w=ok(px)&&ok(x.p.qty)?x.p.qty*px:x.v;v+=w;if(x.p.type==='krypto')kv+=w}put(j,v,c0,kv,kc)}}
 function metalFill(dates,idx,put){const hc={gold:(num(S.set.hcGold)||0)/100,silver:(num(S.set.hcSilver)||0)/100};
   for(let j=0;j<dates.length;j++){const D=dates[j],i=idx[j],a={G:[0,0,true],S:[0,0,true]};
     for(const m of S.metals){if(!ok(m.g)||!ok(m.n))continue;if(m.d&&D<m.d)continue;const k=m.metal==='gold'?'G':'S',s=hxPx(m.metal==='gold'?K.gold:K.silver,i);
@@ -512,16 +514,17 @@ function buildSeries(){const T=today(),y=dAdd(T,-1),snaps=(S.snap||[]).filter(s=
   const W=wd.map(d=>({d,a:{}}));
   if(HX&&wd.length){
     for(const d of S.depots){const k='D:'+d.id,L=S.tx?.[d.id];
-      if(L){ledgerFill(d,L,wd,wi,(j,v,c)=>{W[j].a[k]=[v,c]},fb);how[k]='tx'}else{modelFill(d,wd,wi,(j,v,c)=>{W[j].a[k]=[v,c]});how[k]='model'}}
+      const put=(j,v,c,kv,kc)=>{W[j].a[k]=[v,c];const x=W[j].a['X:K']||(W[j].a['X:K']=[0,0]);if(!ok(kv)||!ok(x[0]))x[0]=x[1]=null;else{x[0]+=kv;x[1]+=kc}};
+      if(L){ledgerFill(d,L,wd,wi,put,fb);how[k]='tx'}else{modelFill(d,wd,wi,put);how[k]='model'}}
     if(S.metals.length)metalFill(wd,wi,(k,j,v,c)=>{W[j].a[k]=[v,c]});
     const o=atomsNow().O;if(o[0])for(const p of W)p.a.O=[o[0],o[1]]}
   const fixC=(a,D)=>{for(const d of S.depots){const L=S.tx?.[d.id],k='D:'+d.id;if(L&&a[k])a[k]=[a[k][0],flowAt(L,D)]}return a};
   const P=W.concat(snaps.map(s=>{const a={};for(const k of Object.keys(s.v||{}))a[k]=[s.v[k],s.c?.[k]??s.v[k]];return{d:s.d,a:fixC(a,s.d),snap:1}}));
   P.push({d:T,a:fixC(atomsNow(),T),now:1});P.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   return{P,fb:[...fb],how,first:snaps[0]?.d||T}}
-function segList(){const L=[['T','Gesamt']];if(S.depots.length>1)L.push(['W','Wertpapiere']);for(const d of S.depots)L.push(['D:'+d.id,d.name]);
+function segList(){const L=[['T','Gesamt']];if(S.depots.length>1)L.push(['W','Wertpapiere']);for(const d of S.depots)L.push(['D:'+d.id,d.name]);if(S.pos.some(p=>p.type==='krypto'))L.push(['X:K','Krypto']);
   const g=S.metals.some(m=>m.metal==='gold'),s=S.metals.some(m=>m.metal!=='gold');if(g||s)L.push(['M','Edelmetall']);if(g&&s)L.push(['G','Gold'],['S','Silber']);if((S.other||[]).length)L.push(['O','Weitere Werte']);return L}
-const inSeg=(seg,k)=>seg==='T'||seg===k||(seg==='W'&&k.startsWith('D:'))||(seg==='M'&&(k==='G'||k==='S'));
+const inSeg=(seg,k)=>seg===k||(!k.startsWith('X:')&&(seg==='T'||(seg==='W'&&k.startsWith('D:'))||(seg==='M'&&(k==='G'||k==='S'))));
 function segSeries(B,seg){const t=[],v=[],c=[];for(const p of B.P){let sv=0,sc=0,def=true,any=false;
     for(const [k,x] of Object.entries(p.a)){if(!inSeg(seg,k))continue;if(!ok(x[0])){def=false;break}sv+=x[0];sc+=ok(x[1])?x[1]:x[0];any=true}
     if(def&&any){t.push(p.d);v.push(sv);c.push(sc)}}
@@ -588,7 +591,16 @@ function icsText(){const u=location.href.split('#')[0]+'#verlauf',pad=n=>String(
     'BEGIN:VEVENT','UID:monatsauswertung@depot-cockpit','DTSTAMP:'+st,`DTSTART;TZID=Europe/Berlin:${l.getFullYear()}${pad(l.getMonth()+1)}${pad(l.getDate())}T190000`,'DURATION:PT15M','RRULE:FREQ=MONTHLY;BYMONTHDAY=-1','SUMMARY:Depot-Cockpit: Monatsauswertung',
     'DESCRIPTION:1. Trade-Republic-Transaktionsexport einspielen\\n2. Smartbroker+ und Comdirect aktualisieren\\n3. Verlauf und Monatsauswertung ansehen\\n'+u,'URL:'+u,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Monatsauswertung im Depot-Cockpit','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n'}
 
-const VIEWS={uebersicht:vOver,verlauf:vVerlauf,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
+function vKrypto(){const c=calc(),T=c.total,list=consolidated().filter(e=>e.type==='krypto'),cost=list.reduce((a,e)=>a+(e.hasCost?e.cost:0),0),gv=list.reduce((a,e)=>a+(e.hasCost?e.v-e.cost:0),0);
+  const chg=list.reduce((a,e)=>{const i=ind(e.sym);return a+(ok(i.chg)&&i.chg>-1?e.v-e.v/(1+i.chg):0)},0),byDep={};
+  for(const p of S.pos)if(p.type==='krypto'){const v=val(p);if(ok(v))byDep[depName(p.depot)]=(byDep[depName(p.depot)]||0)+v}
+  return `<section class="hero"><div class="field"><p class="lab">Dein <em>Krypto</em></p><div class="big">${eur(c.kry)}</div><p class="${cls(gv)}">Gewinn/Verlust ${eur(gv)} · ${pct(cost?gv/cost:null)}</p><a class="more" href="#verlauf" data-vseg="X:K">Verlauf Krypto</a>
+<ul class="kv"><li><span>Anteil am Gesamtvermögen</span><b>${pctU(T?c.kry/T:null)}</b></li><li><span>Seit gestern</span><b class="${cls(chg)}">${chg>=0?'+':''}${eur(chg)}</b></li><li><span>Einstand</span><b>${eur(cost)}</b></li><li><span>Coins</span><b>${list.length}</b></li></ul>
+<p class="stand">${esc(stand())}</p></div>
+<div class="side"><h2><em>Aufteilung</em></h2>${bars(Object.fromEntries(list.map(e=>[e.name,e.v])),c.kry)}${Object.keys(byDep).length>1?`<h3><span>Nach Depot</span><span></span></h3>${bars(byDep,c.kry)}`:''}</div></section>
+<section class="wrap sec"><div class="sec-h"><h2>Deine <em>Coins</em></h2><span class="mut">über alle Depots</span></div>
+${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Coin</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Trend</th></tr></thead><tbody>${list.map(e=>{const g=e.hasCost?e.v-e.cost:null,i=ind(e.sym);return `<tr><td><b>${esc(e.name)}</b><small>${esc([e.sym,[...e.deps].join(' + ')].filter(Boolean).join(' · '))}</small></td><td class="n">${fmt(e.qty,qd(e.qty))}</td><td class="n">${eur(e.qty?e.v/e.qty:null,e.qty&&e.v/e.qty<10?4:2)}<small>${ok(i.chg)?pct(i.chg)+' seit gestern':''}</small></td><td class="n"><b>${eur(e.v)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(e.hasCost&&e.cost?g/e.cost:null)}</small></td><td class="n">${pctU(c.kry?e.v/c.kry:null)}<small>${pctU(T?e.v/T:null)} gesamt</small></td><td>${trend(i)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch kein Krypto. Positionen mit der Art „Krypto“ erscheinen hier, zum Beispiel aus dem Trade-Republic-Export.</p>'}</section>`}
+const VIEWS={uebersicht:vOver,krypto:vKrypto,verlauf:vVerlauf,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
 const curView=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'uebersicht'};
 let lastView='';
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
@@ -778,7 +790,7 @@ function restoreFrom(txt){let s;try{const o=JSON.parse(txt);s=norm(o.s||o)}catch
   if(sample||(!S.depots.length&&!S.watch.length&&!S.metals.length)){ensureOwn();mutate(()=>{S=s},'Eingespielt: '+s.depots.map(d=>d.name).join(', '));return}
   openForm({title:'Datei einspielen',val:{mode:'merge'},fields:[{k:'mode',l:'Was soll passieren?',t:'sel',wide:1,o:[['merge','Ergänzen: Depots aus der Datei hinzufügen oder aktualisieren'],['replace','Alles ersetzen durch den Inhalt der Datei']],h:'Beim Ergänzen bleiben deine anderen Depots, Stops und Ziele erhalten.'}],
     onSave:o=>{if(o.mode==='replace')mutate(()=>{S=s},'Alles ersetzt');else{const r=mergeIn(s);mutate(()=>{S=r.n},`Ergänzt: ${s.depots.map(d=>d.name).join(', ')} (${r.np} Positionen)`)}}})}
-document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]');
+document.addEventListener('click',async e=>{{const vg=e.target.closest?.('[data-vseg]');if(vg)vSeg=vg.dataset.vseg}const a=e.target.closest('[data-act]');
   if(!a){const r=e.target.closest('[data-edit]');if(r)editRow(r);return}
   const act=a.dataset.act,id=a.dataset.id;
   if(act==='own'){ensureOwn();if(!S.depots.length)depForm()}
