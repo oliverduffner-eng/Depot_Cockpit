@@ -65,7 +65,7 @@ label small{font-weight:400}
 <circle cx="256" cy="256" r="136" pathLength="100" stroke="#EDEFF3" stroke-dasharray="12 88" stroke-dashoffset="-86"/></g>
 <g transform="translate(180 212) scale(0.6)"><path d="M44 56 C64 42 96 34 124 24 C140 14 160 10 172 18 C180 24 186 30 192 36 C200 38 208 44 214 54 L232 86 Q234 100 218 100 L200 96 C190 100 182 108 176 112 L196 134 L184 142 L160 116 L150 116 L148 142 L132 142 L134 112 C116 110 96 108 82 104 L98 134 L86 142 L66 108 L58 106 L34 130 L22 122 L44 94 C38 82 38 68 44 56 Z" fill="#D2FF19"/><path d="M198 42 C210 30 224 22 244 18 C234 28 226 40 218 54 Z" fill="#D2FF19"/><path d="M46 58 C32 56 22 44 18 26" fill="none" stroke="#D2FF19" stroke-width="8" stroke-linecap="round"/><ellipse cx="17" cy="20" rx="8" ry="11" fill="#D2FF19"/><circle cx="214" cy="68" r="4.5" fill="#383D46"/></g></svg>Depot-Cockpit</div>
 <nav aria-label="Bereiche">
-<a href="#uebersicht">Übersicht</a><a href="#verlauf">Verlauf</a><a href="#depots">Depots</a><a href="#ertraege">Erträge</a><a href="#markt">Markt</a><a href="#watchlist">Watchlist</a><a href="#krypto">Krypto</a><a href="#edelmetall">Edelmetall</a><a href="#daten">Daten</a>
+<a href="#uebersicht">Übersicht</a><a href="#verlauf">Verlauf</a><a href="#depots">Depots</a><a href="#konten">Konten</a><a href="#ertraege">Erträge</a><a href="#markt">Markt</a><a href="#watchlist">Watchlist</a><a href="#krypto">Krypto</a><a href="#edelmetall">Edelmetall</a><a href="#daten">Daten</a>
 </nav>
 <div class="acts"><button class="btn pri sm" data-act="reload">Kurse laden</button></div>
 </div></header>
@@ -233,25 +233,30 @@ const PRESETS=[['Gold 1 oz','gold',31.1035],['Gold 1/10 oz','gold',3.1104],['Gol
 
 /* ---------- Zustand (nur in diesem Browser) ---------- */
 const blankSet=()=>({hcGold:0,hcSilver:0,vix:null,vixD:'',man:{}});
-const blank=()=>({v:2,depots:[],pos:[],watch:[],metals:[],income:[],other:[],snap:[],tx:{},set:blankSet()});
+const blank=()=>({v:2,depots:[],pos:[],watch:[],metals:[],income:[],other:[],acc:[],snap:[],tx:{},set:blankSet()});
+const AKINDS=[['verrechnung','Verrechnungskonto'],['giro','Girokonto'],['tagesgeld','Tagesgeld/Zinskonto'],['festgeld','Festgeld'],['sonst','Sonstiges Konto']];
+/* Konten: früher Kontostand am Depot (d.cash) und Girokonto/Tagesgeld unter „Weitere“ – beides wird einmalig zu Konten */
+function migrateAcc(o){const acc=[];for(const d of o.depots){const c=num(d.cash);acc.push({id:uid(),name:'Verrechnungskonto',bank:d.name,kind:'verrechnung',bal:ok(c)?c:0,d:'',depot:d.id});delete d.cash}
+  o.other=o.other.filter(x=>{if(x.cat==='giro'||x.cat==='tagesgeld'){acc.push({id:uid(),name:x.name,bank:'',kind:x.cat,bal:num(x.value)||0,d:x.d||'',depot:''});return false}return true});return acc}
 const OCATS=[['giro','Girokonto'],['tagesgeld','Tagesgeld/Festgeld'],['bauspar','Bausparvertrag'],['vorsorge','Altersvorsorge'],['immo','Immobilie'],['kfz','Fahrzeug'],['sonst','Sonstiges'],['kredit','Kredit (Restschuld)']];
 const OCAT={giro:'Konten',tagesgeld:'Konten',bauspar:'Bausparen',vorsorge:'Altersvorsorge',immo:'Immobilien',kfz:'Fahrzeuge',sonst:'Sonstiges',kredit:'Kredit'};
 const KIND={div:'Dividende',zins:'Zinsen',steuer:'Steuer/Korrektur'};
-function sampleS(){const T=today();return{v:2,depots:[{id:'a',name:'Depot A',cash:1850},{id:'b',name:'Depot B',cash:420}],
+function sampleS(){const T=today();return{v:2,depots:[{id:'a',name:'Depot A'},{id:'b',name:'Depot B'}],
+acc:[{id:'k1',name:'Verrechnungskonto',bank:'Depot A',kind:'verrechnung',bal:1850,d:T,depot:'a'},{id:'k2',name:'Verrechnungskonto',bank:'Depot B',kind:'verrechnung',bal:420,d:T,depot:'b'},{id:'k3',name:'Zinskonto',bank:'Depot B',kind:'tagesgeld',bal:5000,rate:2,d:T,depot:'b'},{id:'k4',name:'Girokonto',bank:'Hausbank',kind:'giro',bal:2300,d:T,depot:''}],
 pos:[{id:'p1',depot:'a',name:'Apple',isin:'US0378331005',sym:'AAPL',cur:'USD',type:'aktie',qty:25,cost:4100,px:230,pxD:T,stop:190,target:280},
 {id:'p2',depot:'a',name:'SAP',isin:'DE0007164600',sym:'SAP.DE',cur:'EUR',type:'aktie',qty:20,cost:3900,px:235,pxD:T},
 {id:'p3',depot:'a',name:'Xetra-Gold',isin:'DE000A0S9GB0',sym:'4GLD.DE',cur:'EUR',type:'gold',qty:40,cost:3600,px:118,pxD:T},
 {id:'p4',depot:'b',name:'iShares Core MSCI World',isin:'IE00B4L5Y983',sym:'EUNL.DE',cur:'EUR',type:'etf',qty:120,cost:9800,px:104,pxD:T}],
 watch:[{id:'w1',name:'LVMH',sym:'MC.PA',cur:'EUR',px:548,pxD:T,entry:520,stop:470,target:700,fv:650,note:'Beispiel'}],
 metals:[{id:'m1',metal:'gold',name:'Maple Leaf 1/10 oz',g:3.1104,n:4,cost:1520},{id:'m2',metal:'silver',name:'Maple Leaf 1 oz',g:31.1035,n:20,cost:1060}],
-other:[{id:'o1',name:'Tagesgeld',cat:'tagesgeld',value:5000,d:T}],
+other:[{id:'o1',name:'Bausparvertrag',cat:'bauspar',value:3200,d:T}],
 income:[{id:'i1',depot:'a',d:'2026-11-13',name:'Apple',isin:'US0378331005',k:'div',brutto:6.2,steuer:-1.64},{id:'i2',depot:'a',d:'2026-05-16',name:'SAP',isin:'DE0007164600',k:'div',brutto:47,steuer:-12.4},{id:'i3',depot:'a',d:'2025-05-15',name:'SAP',isin:'DE0007164600',k:'div',brutto:44,steuer:-11.6},{id:'i4',depot:'a',d:'2026-12-01',name:'Zinsen',isin:'',k:'zins',brutto:3.1,steuer:-0.82}],
 set:{...blankSet(),vix:16.4,vixD:T}}}
 
 let S=sampleS(),sample=true,selDep='all',imp={dep:null,rows:null,err:null,mode:'replace',src:''},pend=false;
 let MD={updated:null,fx:{},q:{},missing:[],isin:{}},mdErr='';
 const hist=[];
-function norm(s){const b=blank();s=s&&typeof s==='object'?s:{};return{v:2,depots:Array.isArray(s.depots)?s.depots:[],pos:Array.isArray(s.pos)?s.pos:[],watch:Array.isArray(s.watch)?s.watch:[],metals:Array.isArray(s.metals)?s.metals:[],income:Array.isArray(s.income)?s.income:[],other:Array.isArray(s.other)?s.other:[],snap:Array.isArray(s.snap)?s.snap:[],tx:s.tx&&typeof s.tx==='object'?s.tx:{},set:{...b.set,...(s.set||{}),man:{...((s.set||{}).man||{})}}}}
+function norm(s){const b=blank();s=s&&typeof s==='object'?s:{};const r={v:2,depots:Array.isArray(s.depots)?s.depots:[],pos:Array.isArray(s.pos)?s.pos:[],watch:Array.isArray(s.watch)?s.watch:[],metals:Array.isArray(s.metals)?s.metals:[],income:Array.isArray(s.income)?s.income:[],other:Array.isArray(s.other)?s.other:[],acc:Array.isArray(s.acc)?s.acc:null,snap:Array.isArray(s.snap)?s.snap:[],tx:s.tx&&typeof s.tx==='object'?s.tx:{},set:{...b.set,...(s.set||{}),man:{...((s.set||{}).man||{})}}};if(!r.acc)r.acc=migrateAcc(r);else for(const d of r.depots)delete d.cash;return r}
 try{const raw=localStorage.getItem('dc_s');if(raw){S=norm(JSON.parse(raw));sample=false}}catch(e){}
 
 let tSave=null;
@@ -299,14 +304,19 @@ function val(p){const e=eff(p),r=rate(e.cur);return ok(p.qty)&&ok(e.px)&&ok(r)?p
 function spot(m){const man=num(S.set.man?.[m==='gold'?'XAU':'XAG']);if(ok(man))return man;const u=MD.q[m==='gold'?K.gold:K.silver]?.px,r=rate('USD');return ok(u)&&ok(r)?u*r:null}
 function mval(x){const s=spot(x.metal);if(!ok(s)||!ok(x.g)||!ok(x.n))return null;const hc=(num(x.metal==='gold'?S.set.hcGold:S.set.hcSilver)||0)/100;return x.n*x.g/OZ*s*(1-hc)}
 const d200=i=>ok(i.px)&&ok(i.sma200)&&i.sma200?i.px/i.sma200-1:null;
+const accOf=id=>(S.acc||[]).filter(a=>a.depot===id);
+const depCash=id=>accOf(id).reduce((x,a)=>x+(num(a.bal)||0),0);
+const bankOf=a=>String(a.bank||'').trim()||(a.depot&&S.depots.some(d=>d.id===a.depot)?depName(a.depot):'')||'Ohne Bank';
+const accFree=()=>(S.acc||[]).filter(a=>!a.depot||!S.depots.some(d=>d.id===a.depot)).reduce((x,a)=>x+(num(a.bal)||0),0);
+function setDepCash(id,v,d){S.acc=S.acc||[];let a=S.acc.find(x=>x.depot===id&&x.kind==='verrechnung');if(!a){a={id:uid(),name:'Verrechnungskonto',bank:depName(id),kind:'verrechnung',bal:0,d:'',depot:id};S.acc.push(a)}a.bal=+(+v).toFixed(2);a.d=d||today()}
 function calc(){const r={dep:0,kry:0,othBy:{},cash:0,cost:0,gv:0,phys:0,physG:0,physS:0,etcG:0,etcS:0,byCls:{},byCur:{},byDep:{},noPx:0,total:0};
   const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
-  for(const d of S.depots){const c=num(d.cash)||0;r.cash+=c;add(r.byDep,d.name,c)}
+  for(const d of S.depots){const c=depCash(d.id);r.cash+=c;add(r.byDep,d.name,c)}r.free=accFree();r.acct=r.cash+r.free;r.accN=(S.acc||[]).length;
   for(const p of S.pos){const v=val(p);if(!ok(v)){r.noPx++;continue}r.dep+=v;add(r.byCls,CLS[p.type]||'Sonstiges',v);const c=eff(p).cur;add(r.byCur,c==='GBX'?'GBP':c,v);add(r.byDep,depName(p.depot),v);if(p.type==='gold')r.etcG+=v;if(p.type==='silver')r.etcS+=v;if(p.type==='krypto')r.kry+=v;if(ok(p.cost)){r.cost+=p.cost;r.gv+=v-p.cost}}
   for(const m of S.metals){const v=mval(m);if(!ok(v))continue;r.phys+=v;if(m.metal==='gold')r.physG+=v;else r.physS+=v;add(r.byCls,'Edelmetall',v);add(r.byCur,'Edelmetall physisch',v);if(ok(m.cost)){r.cost+=m.cost;r.gv+=v-m.cost}}
-  if(r.cash){add(r.byCls,'Cash',r.cash);add(r.byCur,'EUR',r.cash)}
+  if(r.acct){add(r.byCls,'Konten',r.acct);add(r.byCur,'EUR',r.acct)}
   r.oth=0;r.debt=0;for(const o of S.other||[]){const v=num(o.value)||0;if(o.cat==='kredit'){r.debt+=v;continue}r.oth+=v;add(r.othBy,o.cat||'sonst',v);add(r.byCls,OCAT[o.cat]||'Sonstiges',v);add(r.byCur,'EUR',v)}
-  r.total=r.dep+r.cash+r.phys+r.oth-r.debt;r.metal=r.physG+r.physS+r.etcG+r.etcS;return r}
+  r.total=r.dep+r.acct+r.phys+r.oth-r.debt;r.metal=r.physG+r.physS+r.etcG+r.etcS;return r}
 function consolidated(){const g=new Map();for(const p of S.pos){const k=(p.isin||p.sym||p.name||p.id).toUpperCase();const v=val(p);
   const e=g.get(k)||{name:p.name,type:p.type,sym:symOf(p),qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
   e.qty+=p.qty||0;e.v+=v||0;if(ok(p.cost))e.cost+=p.cost;else e.hasCost=false;e.deps.add(depName(p.depot));g.set(k,e)}
@@ -336,14 +346,14 @@ function vOver(){const c=calc(),T=c.total,sig=signals(),con=consolidated();
 return `<section class="hero"><div class="field">
 <p class="lab">Dein <em>Gesamtvermögen</em></p><div class="big">${eur(T)}</div>
 <p class="${cls(c.gv)}">Gewinn/Verlust ${eur(c.gv)} · ${pct(c.cost?c.gv/c.cost:null)}</p><a class="more" href="#verlauf">Verlauf und Monatsauswertung</a>
-<ul class="kv"><li><span>Wertpapiere in ${S.depots.length} Depot${S.depots.length===1?'':'s'}</span><b>${eur(c.dep-c.kry)}</b></li>${c.kry?`<li><span><a href="#krypto" style="color:inherit">Krypto</a></span><b>${eur(c.kry)}</b></li>`:''}<li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${OCATS.filter(([k])=>c.othBy[k]).map(([k,l])=>`<li><span>${esc(l)}</span><b>${eur(c.othBy[k])}</b></li>`).join('')}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}</ul>
+<ul class="kv"><li><span>Wertpapiere in ${S.depots.length} Depot${S.depots.length===1?'':'s'}</span><b>${eur(c.dep-c.kry)}</b></li>${c.kry?`<li><span><a href="#krypto" style="color:inherit">Krypto</a></span><b>${eur(c.kry)}</b></li>`:''}<li><span><a href="#konten" style="color:inherit">Konten (${c.accN})</a></span><b>${eur(c.acct)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${OCATS.filter(([k])=>c.othBy[k]).map(([k,l])=>`<li><span>${esc(l)}</span><b>${eur(c.othBy[k])}</b></li>`).join('')}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}</ul>
 <p class="stand" style="margin-top:0">Edelmetall gesamt, also physisch plus Gold- und Silber-ETCs im Depot: <b>${eur(c.metal)}</b> · ${pctU(T?c.metal/T:null)} vom Vermögen. Minen-ETFs zählen nicht dazu.</p>
 <p class="stand">${esc(stand())}${c.noPx?` · ${c.noPx} Position${c.noPx>1?'en':''} ohne Kurs`:''}</p></div>
 <div class="side"><h2><em>Aufteilung</em></h2>${bars(c.byCls,T,['Edelmetall'])}
 <h3><span>Edelmetallquote</span><span>${pctU(T?c.metal/T:null)}</span></h3>
 ${bars({'Gold physisch':c.physG,'Gold-ETC':c.etcG,'Silber physisch':c.physS,'Silber-ETC':c.etcS},T,['Gold physisch','Gold-ETC','Silber physisch','Silber-ETC'])}</div></section>
 <section class="wrap sec"><div class="sec-h"><h2>Weitere <em>Vermögenswerte</em></h2><button class="btn sm pri" data-act="add-other">+ Vermögenswert</button></div>
-${(S.other||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Bezeichnung</th><th>Art</th><th class="n">Wert</th><th class="n">Stand</th></tr></thead><tbody>${S.other.map(o=>`<tr data-edit="other" data-id="${esc(o.id)}" tabindex="0"><td><b>${esc(o.name)}</b></td><td>${esc((OCATS.find(x=>x[0]===o.cat)||['','Sonstiges'])[1])}</td><td class="n ${o.cat==='kredit'?'dn':''}"><b>${o.cat==='kredit'?'−':''}${eur(num(o.value))}</b></td><td class="n">${dDE(o.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Girokonto, Tagesgeld, Bausparvertrag, Altersvorsorge, Immobilie, Auto oder Kredite – alles, was nicht im Depot liegt.</p>'}</section>
+${(S.other||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Bezeichnung</th><th>Art</th><th class="n">Wert</th><th class="n">Stand</th></tr></thead><tbody>${S.other.map(o=>`<tr data-edit="other" data-id="${esc(o.id)}" tabindex="0"><td><b>${esc(o.name)}</b></td><td>${esc((OCATS.find(x=>x[0]===o.cat)||['','Sonstiges'])[1])}</td><td class="n ${o.cat==='kredit'?'dn':''}"><b>${o.cat==='kredit'?'−':''}${eur(num(o.value))}</b></td><td class="n">${dDE(o.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Bausparvertrag, Altersvorsorge, Immobilie, Auto oder Kredite: alles, was weder im Depot noch auf einem Konto liegt. Konten stehen im Reiter „Konten“.</p>'}</section>
 <section class="wrap sec"><h2>Aktuelle <em>Signale</em></h2>${sig.length?`<ul class="sig">${sig.join('')}</ul>`:'<p class="empty">Keine Auffälligkeiten bei Stops, Zielen, Einstiegsmarken und 200-Tage-Linie.</p>'}</section>
 <section class="wrap sec"><div class="sec-h"><h2>Alle <em>Positionen</em></h2><span class="mut">zusammengeführt über alle Depots</span></div>
 ${con.length?`<div class="scroll"><table class="stack"><thead><tr><th>Position</th><th class="n">Stück</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Trend</th></tr></thead><tbody>${con.map(e=>{const g=e.hasCost?e.v-e.cost:null;return `<tr><td><b>${esc(e.name)}</b><small>${esc([...e.deps].join(' + '))}${e.sym?' · '+esc(e.sym):''}</small></td><td class="n">${fmt(e.qty,qd(e.qty))}</td><td class="n"><b>${eur(e.v)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(e.hasCost&&e.cost?g/e.cost:null)}</small></td><td class="n">${pctU(T?e.v/T:null)}</td><td>${trend(ind(e.sym))}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch keine Positionen. Unter „Daten“ eine Depot-CSV hochladen oder unter „Depots“ Positionen anlegen.</p>'}</section>
@@ -359,11 +369,11 @@ function vDep(){const c=calc();const ids=['all',...S.depots.map(d=>d.id)];if(!id
   if(!S.depots.length)return `<section class="wrap sec"><div class="sec-h"><h2>Deine <em>Depots</em></h2></div><p class="empty">Noch kein Depot angelegt.</p><p><button class="btn pri" data-act="add-dep">+ Depot anlegen</button></p></section>`;
   const d=S.depots.find(x=>x.id===selDep);const list=S.pos.filter(p=>selDep==='all'||p.depot===selDep).sort((a,b)=>(val(b)||0)-(val(a)||0));
   const v=list.reduce((a,p)=>a+(val(p)||0),0),cost=list.reduce((a,p)=>a+(ok(p.cost)?p.cost:0),0),gv=list.reduce((a,p)=>a+(ok(p.cost)&&ok(val(p))?val(p)-p.cost:0),0);
-  const cash=d?num(d.cash)||0:c.cash;
+  const cash=d?depCash(d.id):c.cash,nAcc=d?accOf(d.id).length:S.depots.reduce((x,y)=>x+accOf(y.id).length,0);
   return `<section class="wrap sec"><div class="sec-h"><h2>Deine <em>Depots</em></h2>${d&&!sample?`<button class="btn sm ghost" data-act="edit-dep" data-id="${esc(d.id)}">Depot bearbeiten</button>`:''}<button class="btn sm" data-act="add-dep">+ Depot</button></div>
 ${missHint()}
 <div class="chips">${ids.map(id=>`<button class="chip" data-act="dep-sel" data-id="${esc(id)}" aria-pressed="${id===selDep}">${esc(id==='all'?'Alle':depName(id))}</button>`).join('')}</div>
-<div class="dhead"><div class="stat m"><span>${esc(d?d.name:'Alle Depots')}</span><b>${eur(v+cash)}</b></div><div class="stat"><span>Wertpapiere</span><b>${eur(v)}</b></div><div class="stat"><span>Verrechnungskonto</span><b>${eur(cash)}</b></div><div class="stat"><span>Gewinn/Verlust</span><b class="${cls(gv)}">${eur(gv)}</b><small class="mut">${pct(cost?gv/cost:null)}</small></div></div>
+<div class="dhead"><div class="stat m"><span>${esc(d?d.name:'Alle Depots')}</span><b>${eur(v+cash)}</b></div><div class="stat"><span>Wertpapiere</span><b>${eur(v)}</b></div><div class="stat"><span><a href="#konten" style="color:inherit">${nAcc>1?`Konten (${nAcc})`:'Verrechnungskonto'}</a></span><b>${eur(cash)}</b></div><div class="stat"><span>Gewinn/Verlust</span><b class="${cls(gv)}">${eur(gv)}</b><small class="mut">${pct(cost?gv/cost:null)}</small></div></div>
 <div class="tools"><input type="search" id="pfilter" placeholder="Position suchen" aria-label="Position suchen"><button class="btn sm pri" data-act="add-pos">+ Position</button><a class="btn sm ghost" href="#daten" data-act="imp-for" data-id="${esc(d?d.id:'')}">CSV/PDF hochladen</a></div>
 ${list.length?`<div class="scroll"><table class="stack" id="ptab"><thead><tr><th>Position</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Signal</th></tr></thead><tbody>${list.map(p=>{const pv=val(p),g=ok(pv)&&ok(p.cost)?pv-p.cost:null,i=ind(symOf(p)),e=eff(p);
 return `<tr data-edit="pos" data-id="${esc(p.id)}" data-f="${esc((p.name+' '+(p.sym||'')+' '+(p.isin||'')).toLowerCase())}" tabindex="0"><td><b>${esc(p.name)}</b><small>${esc([symOf(p),selDep==='all'?depName(p.depot):'',TYPES.find(t=>t[0]===p.type)?.[1]].filter(Boolean).join(' · '))}</small></td><td class="n">${fmt(p.qty,qd(p.qty))}</td><td class="n">${fmt(e.px)} ${esc(e.cur)}<small>${e.live?dDE(e.d)+(ok(i.chg)?' · '+pct(i.chg):''):e.dead?'nicht handelbar':'manuell '+dDE(e.d)}</small></td><td class="n"><b>${eur(pv)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(ok(g)&&p.cost?g/p.cost:null)}</small></td><td class="n">${pctU(v?pv/v:null)}</td><td>${pill(psig(p))}${trend(i)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Keine Positionen in diesem Depot. „+ Position“ oder „CSV hochladen“.</p>'}</section>`}
@@ -438,7 +448,7 @@ ${bad.length?`<p class="err">Keine Daten bei Yahoo für: ${esc(bad.join(', '))}.
 <p class="mut" style="margin:0;font-size:14px">${esc(stand())}.${REPO?` <a href="https://github.com/${esc(REPO)}/actions/workflows/update.yml">Läufe auf GitHub ansehen oder sofort starten</a>.`:''}</p></div>
 <div class="box"><h3>Wechselkurse von Hand</h3><p class="mut" style="margin:0">Nur nötig, wenn die Kursdatei fehlt. Angabe wie üblich: 1 EUR = x Fremdwährung. Leer lassen für automatisch.</p>
 <form class="grid2" data-form="fx">${['USD','CHF','GBP','CAD','DKK'].map(c=>`<label>EUR/${c}<input name="${c}" inputmode="decimal" value="${esc(ok(num(S.set.man[c]))?numIn(+(1/num(S.set.man[c])).toFixed(5)):'')}" placeholder="${ok(MD.fx[c])?'auto '+fmt(1/MD.fx[c],4):''}"></label>`).join('')}<div><button class="btn" type="submit">Speichern</button></div></form></div>
-<div class="box"><h3>Depots</h3>${S.depots.length?S.depots.map(d=>`<div class="row"><span><b>${esc(d.name)}</b> <small class="mut">${S.pos.filter(p=>p.depot===d.id).length} Positionen · Verrechnungskonto ${eur(num(d.cash)||0)}</small></span><button class="btn sm ghost" data-act="edit-dep" data-id="${esc(d.id)}">Bearbeiten</button></div>`).join(''):'<p class="mut" style="margin:0">Noch keine Depots.</p>'}<div><button class="btn sm" data-act="add-dep">+ Depot</button></div></div>
+<div class="box"><h3>Depots</h3>${S.depots.length?S.depots.map(d=>`<div class="row"><span><b>${esc(d.name)}</b> <small class="mut">${S.pos.filter(p=>p.depot===d.id).length} Positionen · Konten ${eur(depCash(d.id))}</small></span><button class="btn sm ghost" data-act="edit-dep" data-id="${esc(d.id)}">Bearbeiten</button></div>`).join(''):'<p class="mut" style="margin:0">Noch keine Depots.</p>'}<div><button class="btn sm" data-act="add-dep">+ Depot</button></div></div>
 <div class="box"><h3>Sichern und auf ein anderes Gerät übertragen</h3><p class="mut" style="margin:0">Deine Bestände liegen nur in diesem Browser${saved?` (zuletzt gespeichert ${esc(tDE(saved))})`:''}. Für Handy und PC: hier sichern, auf dem anderen Gerät einspielen. Browserdaten löschen löscht auch die Bestände.</p>
 <div class="tools"><button class="btn sm pri" data-act="export">Als Datei sichern</button><button class="btn sm" data-act="copy-json">Als Text kopieren</button><label class="btn sm ghost" style="display:inline-flex;color:var(--ink);font-size:14px">Datei einspielen<input type="file" id="restfile" accept=".json,application/json" hidden></label></div>
 <details><summary>Text einfügen statt Datei</summary><div style="display:grid;gap:8px"><textarea id="restore" placeholder="Gesicherten Text hier einfügen"></textarea><div><button class="btn sm ghost" data-act="restore">Einspielen</button></div></div></details></div>
@@ -476,9 +486,9 @@ function hxFx(c,i){c=(c||'EUR').toUpperCase();if(c==='EUR')return 1;if(c==='GBX'
 function hxPx(sym,i){const v=HX.p[sym]?.[i];if(!ok(v))return null;const r=hxFx(HX.cur[sym]||MD.q[sym]?.cur||guessCur(sym),i);return ok(r)?v*r:null}
 
 /* Bausteine des Verlaufs: je Depot ('D:id'), Gold 'G', Silber 'S', weitere Werte 'O'. Jeder Punkt: [Wert, eingezahlt] */
-function atomsNow(){const a={};for(const d of S.depots){let v=num(d.cash)||0,c=v;for(const p of S.pos){if(p.depot!==d.id)continue;const w=val(p);if(!ok(w))continue;v+=w;c+=ok(p.cost)?p.cost:w}a['D:'+d.id]=[v,c]}
+function atomsNow(){const a={};for(const d of S.depots){let v=depCash(d.id),c=v;for(const p of S.pos){if(p.depot!==d.id)continue;const w=val(p);if(!ok(w))continue;v+=w;c+=ok(p.cost)?p.cost:w}a['D:'+d.id]=[v,c]}
   a.G=[0,0];a.S=[0,0];for(const m of S.metals){const w=mval(m);if(!ok(w))continue;const k=m.metal==='gold'?'G':'S';a[k][0]+=w;a[k][1]+=ok(m.cost)?m.cost:w}
-  let o=0;for(const x of S.other||[]){const w=num(x.value)||0;o+=x.cat==='kredit'?-w:w}a.O=[o,o];
+  let o=0;for(const x of S.other||[]){const w=num(x.value)||0;o+=x.cat==='kredit'?-w:w}a.O=[o,o];const fr=accFree();a.A=[fr,fr];
   const k=[0,0];for(const p of S.pos){if(p.type!=='krypto')continue;const w=val(p);if(!ok(w))continue;k[0]+=w;k[1]+=ok(p.cost)?p.cost:w}a['X:K']=k;return a}
 const rnd2=v=>Math.round(v*100)/100;
 function takeSnap(){if(sample||!MD.updated)return;const a=atomsNow(),v={},c={};for(const [k,x] of Object.entries(a)){v[k]=rnd2(x[0]);c[k]=rnd2(x[1])}
@@ -497,7 +507,7 @@ function ledgerFill(dep,L,dates,idx,put,fbNames){const ev=L.ev||[],cf=L.cf||[],s
       else{const m=manual(k);if(ok(m))w=h.sh*m;else{w=h.cost;if(h.cost>50)fbNames.add(L.nm?.[k]||k)}}
       v+=w;if(L.sy?.[k]){kv+=w;kc+=h.cost}}
     put(j,v,flow,kv,kc)}}
-function modelFill(dep,dates,idx,put){const cash=num(dep.cash)||0;let now=cash,c0=cash;
+function modelFill(dep,dates,idx,put){const cash=depCash(dep.id);let now=cash,c0=cash;
   const it=S.pos.filter(p=>p.depot===dep.id).map(p=>{const v=val(p)||0;now+=v;c0+=ok(p.cost)?p.cost:v;const s=symOf(p),a=s?HX.p[s]:null,f=a?a.findIndex(ok):-1;return{p,v,s:f>=0?s:'',f}});
   let st=0;for(const x of it)if(x.s&&now>0&&x.v/now>=.03)st=Math.max(st,x.f);
   const kc=it.reduce((a,x)=>a+(x.p.type==='krypto'?(ok(x.p.cost)?x.p.cost:x.v):0),0);
@@ -517,13 +527,13 @@ function buildSeries(){const T=today(),y=dAdd(T,-1),snaps=(S.snap||[]).filter(s=
       const put=(j,v,c,kv,kc)=>{W[j].a[k]=[v,c];const x=W[j].a['X:K']||(W[j].a['X:K']=[0,0]);if(!ok(kv)||!ok(x[0]))x[0]=x[1]=null;else{x[0]+=kv;x[1]+=kc}};
       if(L){ledgerFill(d,L,wd,wi,put,fb);how[k]='tx'}else{modelFill(d,wd,wi,put);how[k]='model'}}
     if(S.metals.length)metalFill(wd,wi,(k,j,v,c)=>{W[j].a[k]=[v,c]});
-    const o=atomsNow().O;if(o[0])for(const p of W)p.a.O=[o[0],o[1]]}
+    const an=atomsNow();if(an.O[0])for(const p of W)p.a.O=[an.O[0],an.O[1]];if(an.A[0])for(const p of W)p.a.A=[an.A[0],an.A[1]]}
   const fixC=(a,D)=>{for(const d of S.depots){const L=S.tx?.[d.id],k='D:'+d.id;if(L&&a[k])a[k]=[a[k][0],flowAt(L,D)]}return a};
   const P=W.concat(snaps.map(s=>{const a={};for(const k of Object.keys(s.v||{}))a[k]=[s.v[k],s.c?.[k]??s.v[k]];return{d:s.d,a:fixC(a,s.d),snap:1}}));
   P.push({d:T,a:fixC(atomsNow(),T),now:1});P.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   return{P,fb:[...fb],how,first:snaps[0]?.d||T}}
 function segList(){const L=[['T','Gesamt']];if(S.depots.length>1)L.push(['W','Wertpapiere']);for(const d of S.depots)L.push(['D:'+d.id,d.name]);if(S.pos.some(p=>p.type==='krypto'))L.push(['X:K','Krypto']);
-  const g=S.metals.some(m=>m.metal==='gold'),s=S.metals.some(m=>m.metal!=='gold');if(g||s)L.push(['M','Edelmetall']);if(g&&s)L.push(['G','Gold'],['S','Silber']);if((S.other||[]).length)L.push(['O','Weitere Werte']);return L}
+  const g=S.metals.some(m=>m.metal==='gold'),s=S.metals.some(m=>m.metal!=='gold');if(g||s)L.push(['M','Edelmetall']);if(g&&s)L.push(['G','Gold'],['S','Silber']);if(accFree())L.push(['A','Bankkonten']);if((S.other||[]).length)L.push(['O','Weitere Werte']);return L}
 const inSeg=(seg,k)=>seg===k||(!k.startsWith('X:')&&(seg==='T'||(seg==='W'&&k.startsWith('D:'))||(seg==='M'&&(k==='G'||k==='S'))));
 function segSeries(B,seg){const t=[],v=[],c=[];for(const p of B.P){let sv=0,sc=0,def=true,any=false;
     for(const [k,x] of Object.entries(p.a)){if(!inSeg(seg,k))continue;if(!ok(x[0])){def=false;break}sv+=x[0];sc+=ok(x[1])?x[1]:x[0];any=true}
@@ -570,6 +580,7 @@ function vVerlauf(){if(!HX&&!hxErr)loadHX();const B=buildSeries(),segs=segList()
   const mr=monthRows(z);
   const how=[];for(const d of S.depots){const h=B.how['D:'+d.id];if(h==='tx')how.push(`<b>${esc(d.name)}</b>: aus deinen Transaktionen bis ${dDE(S.tx[d.id].asOf)}, mit Einzahlungen und Auszahlungen`);else if(h==='model')how.push(`<b>${esc(d.name)}</b>: heutiger Bestand mit alten Kursen zurückgerechnet (ohne frühere Käufe und Verkäufe)`)}
   if(S.metals.length){const nd=S.metals.filter(m=>!m.d).length;how.push(`<b>Edelmetall</b>: ${nd?`${nd} von ${S.metals.length} Stücken ohne Kaufdatum, diese werden zurückgerechnet. Kaufdatum unter „Edelmetall“ ergänzen.`:'ab Kaufdatum mit dem damaligen Gold- und Silberpreis'}`)}
+  if(accFree())how.push('<b>Bankkonten</b> außerhalb der Depots: heutiger Kontostand, gleichbleibend');
   if((S.other||[]).length)how.push('<b>Weitere Werte</b>: heutiger Wert, gleichbleibend');
   how.push(`Ab ${dDE(B.first)} speichert das Cockpit jeden Tag, an dem du es öffnest, einen echten Stand. Dieser ersetzt die Rückrechnung.`);
   if(B.fb.length)how.push(`Ohne Kursverlauf, mit Einstand bewertet: ${esc(B.fb.slice(0,12).join(', '))}${B.fb.length>12?' …':''}`);
@@ -591,6 +602,21 @@ function icsText(){const u=location.href.split('#')[0]+'#verlauf',pad=n=>String(
     'BEGIN:VEVENT','UID:monatsauswertung@depot-cockpit','DTSTAMP:'+st,`DTSTART;TZID=Europe/Berlin:${l.getFullYear()}${pad(l.getMonth()+1)}${pad(l.getDate())}T190000`,'DURATION:PT15M','RRULE:FREQ=MONTHLY;BYMONTHDAY=-1','SUMMARY:Depot-Cockpit: Monatsauswertung',
     'DESCRIPTION:1. Trade-Republic-Transaktionsexport einspielen\\n2. Smartbroker+ und Comdirect aktualisieren\\n3. Verlauf und Monatsauswertung ansehen\\n'+u,'URL:'+u,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Monatsauswertung im Depot-Cockpit','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n'}
 
+function accForm(a){const isNew=!a;a=a||{kind:'giro',d:today(),depot:''};
+  openForm({title:isNew?'Konto anlegen':'Konto bearbeiten',val:{...a,depot:a.depot||''},fields:[{k:'name',l:'Bezeichnung',req:1,ph:'z. B. Girokonto, Zinskonto'},{k:'bank',l:'Bank',ph:'z. B. Sparkasse, Smartbroker+'},{k:'kind',l:'Art',t:'sel',o:AKINDS},{k:'bal',l:'Kontostand in EUR',n:1,req:1},{k:'rate',l:'Zinssatz in % pro Jahr',n:1,h:'Optional, für die geschätzten Zinsen.'},{k:'d',l:'Stand vom',t:'date'},{k:'depot',l:'Gehört zu Depot',t:'sel',o:[['','zu keinem Depot'],...S.depots.map(d=>[d.id,d.name])],h:'Dann zählt das Konto beim Depot mit, wie ein Verrechnungskonto.'}],
+   onSave:x=>{ensureOwn();if(!x.bank&&x.depot)x.bank=depName(x.depot);mutate(()=>{S.acc=S.acc||[];if(isNew)S.acc.push({id:uid(),...x});else Object.assign(S.acc.find(y=>y.id===a.id)||{},x)},isNew?'Konto angelegt':'Gespeichert')},
+   onDel:isNew?null:()=>mutate(()=>{S.acc=S.acc.filter(y=>y.id!==a.id)},'Konto gelöscht')})}
+function vKonten(){const c=calc(),T=c.total,A=S.acc||[],groups=new Map(),byKind={},byBank={},age=d=>d?(Date.now()-dMs(d))/864e5:Infinity;
+  for(const a of A){const b=bankOf(a);if(!groups.has(b))groups.set(b,[]);groups.get(b).push(a);const k=(AKINDS.find(x=>x[0]===a.kind)||AKINDS[4])[1];byKind[k]=(byKind[k]||0)+(num(a.bal)||0);byBank[b]=(byBank[b]||0)+(num(a.bal)||0)}
+  const zins=A.reduce((x,a)=>x+(ok(num(a.rate))?(num(a.bal)||0)*num(a.rate)/100:0),0),old=A.filter(a=>age(a.d)>30).length;
+  const G=[...groups].sort((x,y)=>byBank[y[0]]-byBank[x[0]]);
+  return `<section class="hero"><div class="field"><p class="lab">Deine <em>Konten</em></p><div class="big">${eur(c.acct)}</div><p>${A.length} ${A.length===1?'Konto':'Konten'} bei ${groups.size} ${groups.size===1?'Bank':'Banken'} · ${pctU(T?c.acct/T:null)} vom Vermögen</p>
+<ul class="kv">${AKINDS.map(([,l])=>byKind[l]?`<li><span>${esc(l)}</span><b>${eur(byKind[l])}</b></li>`:'').join('')}${zins?`<li><span>Zinsen pro Jahr, geschätzt</span><b class="up">${eur(zins)}</b></li>`:''}</ul>
+<p class="stand">${old?`${old} ${old===1?'Kontostand ist':'Kontostände sind'} älter als 30 Tage oder ohne Datum. Antippen und aktualisieren.`:'Alle Kontostände sind aktuell.'}</p></div>
+<div class="side"><h2>Nach <em>Bank</em></h2>${bars(byBank,c.acct)}</div></section>
+<section class="wrap sec"><div class="sec-h"><h2>Konten nach <em>Bank</em></h2><button class="btn sm pri" data-act="add-acc">+ Konto</button></div>
+${A.length?G.map(([b,l])=>`<div class="sec-h" style="margin:18px 0 6px"><h3 style="margin:0">${esc(b)}</h3><b>${eur(byBank[b])}</b></div><div class="scroll"><table class="stack"><thead><tr><th>Konto</th><th class="n">Kontostand</th><th class="n">Zins p. a.</th><th class="n">Zinsen/Jahr</th><th class="n">Stand</th></tr></thead><tbody>${l.sort((x,y)=>(num(y.bal)||0)-(num(x.bal)||0)).map(a=>{const r=num(a.rate),dep=a.depot&&S.depots.some(d=>d.id===a.depot)?depName(a.depot):'';return `<tr data-edit="acc" data-id="${esc(a.id)}" tabindex="0"><td><b>${esc(a.name)}</b><small>${esc([(AKINDS.find(x=>x[0]===a.kind)||AKINDS[4])[1],dep&&dep!==b?'Depot '+dep:''].filter(Boolean).join(' · '))}</small></td><td class="n"><b>${eur(num(a.bal),2)}</b></td><td class="n">${ok(r)?fmt(r,2)+' %':'–'}</td><td class="n">${ok(r)?eur((num(a.bal)||0)*r/100):'–'}</td><td class="n ${age(a.d)>30?'dn':''}">${a.d?dDE(a.d):'fehlt'}</td></tr>`}).join('')}</tbody></table></div>`).join(''):'<p class="empty">Noch keine Konten. Lege Girokonto, Tagesgeld oder das Zinskonto beim Broker an.</p>'}
+<p class="mut" style="font-size:14px">Verrechnungskonten gehören zu einem Depot und zählen dort mit. Bei Trade Republic aktualisiert der Import den Kontostand automatisch. Alle anderen Kontostände trägst du von Hand ein.</p></section>`}
 function vKrypto(){const c=calc(),T=c.total,list=consolidated().filter(e=>e.type==='krypto'),cost=list.reduce((a,e)=>a+(e.hasCost?e.cost:0),0),gv=list.reduce((a,e)=>a+(e.hasCost?e.v-e.cost:0),0);
   const chg=list.reduce((a,e)=>{const i=ind(e.sym);return a+(ok(i.chg)&&i.chg>-1?e.v-e.v/(1+i.chg):0)},0),byDep={};
   for(const p of S.pos)if(p.type==='krypto'){const v=val(p);if(ok(v))byDep[depName(p.depot)]=(byDep[depName(p.depot)]||0)+v}
@@ -600,7 +626,7 @@ function vKrypto(){const c=calc(),T=c.total,list=consolidated().filter(e=>e.type
 <div class="side"><h2><em>Aufteilung</em></h2>${bars(Object.fromEntries(list.map(e=>[e.name,e.v])),c.kry)}${Object.keys(byDep).length>1?`<h3><span>Nach Depot</span><span></span></h3>${bars(byDep,c.kry)}`:''}</div></section>
 <section class="wrap sec"><div class="sec-h"><h2>Deine <em>Coins</em></h2><span class="mut">über alle Depots</span></div>
 ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Coin</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Trend</th></tr></thead><tbody>${list.map(e=>{const g=e.hasCost?e.v-e.cost:null,i=ind(e.sym);return `<tr><td><b>${esc(e.name)}</b><small>${esc([e.sym,[...e.deps].join(' + ')].filter(Boolean).join(' · '))}</small></td><td class="n">${fmt(e.qty,qd(e.qty))}</td><td class="n">${eur(e.qty?e.v/e.qty:null,e.qty&&e.v/e.qty<10?4:2)}<small>${ok(i.chg)?pct(i.chg)+' seit gestern':''}</small></td><td class="n"><b>${eur(e.v)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(e.hasCost&&e.cost?g/e.cost:null)}</small></td><td class="n">${pctU(c.kry?e.v/c.kry:null)}<small>${pctU(T?e.v/T:null)} gesamt</small></td><td>${trend(i)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Noch kein Krypto. Positionen mit der Art „Krypto“ erscheinen hier, zum Beispiel aus dem Trade-Republic-Export.</p>'}</section>`}
-const VIEWS={uebersicht:vOver,krypto:vKrypto,verlauf:vVerlauf,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
+const VIEWS={uebersicht:vOver,konten:vKonten,krypto:vKrypto,verlauf:vVerlauf,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
 const curView=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'uebersicht'};
 let lastView='';
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
@@ -650,13 +676,13 @@ function metalForm(m,preset){const isNew=!m;m=m||(preset?{name:preset[0],metal:p
    {k:'g',l:'Feingewicht je Stück (g)',n:1,req:1,h:'1 oz = 31,1035 g · 1/10 oz = 3,1104 g'},{k:'n',l:'Anzahl',n:1,req:1},{k:'cost',l:'Kaufpreis gesamt (EUR)',n:1},{k:'d',l:'Kaufdatum',t:'date',opt:1,h:'Für den Verlauf. Ungefähr reicht.'}],
    onSave:o=>{mutate(()=>{if(isNew)S.metals.push({id:uid(),...o});else Object.assign(S.metals.find(x=>x.id===m.id)||{},o)},isNew?'Erfasst':'Gespeichert')},
    onDel:isNew?null:()=>mutate(()=>{S.metals=S.metals.filter(x=>x.id!==m.id)},'Gelöscht')})}
-function depForm(d,after){const isNew=!d;d=d||{cash:0};const n=isNew?0:S.pos.filter(p=>p.depot===d.id).length;
-  openForm({title:isNew?(S.depots.length?'Depot anlegen':'Erstes Depot anlegen'):'Depot bearbeiten',val:d,fields:[{k:'name',l:'Name',req:1,ph:'z. B. Smartbroker+'},{k:'cash',l:'Verrechnungskonto (EUR)',n:1}],
-   onSave:o=>{mutate(()=>{if(isNew){const id=uid();S.depots.push({id,...o});selDep=id;imp.dep=id}else Object.assign(S.depots.find(x=>x.id===d.id)||{},o)},isNew?'Depot angelegt':'Gespeichert');if(after)setTimeout(after,50)},
-   onDel:isNew?null:()=>mutate(()=>{S.depots=S.depots.filter(x=>x.id!==d.id);S.pos=S.pos.filter(p=>p.depot!==d.id);selDep='all'},`Depot gelöscht${n?` (mit ${n} Positionen)`:''}`)})}
+function depForm(d,after){const isNew=!d;const n=isNew?0:S.pos.filter(p=>p.depot===d.id).length,vk=isNew?null:(S.acc||[]).find(a=>a.depot===d.id&&a.kind==='verrechnung');
+  openForm({title:isNew?(S.depots.length?'Depot anlegen':'Erstes Depot anlegen'):'Depot bearbeiten',val:{...(d||{}),cash:vk?vk.bal:(isNew?0:null)},fields:[{k:'name',l:'Name',req:1,ph:'z. B. Smartbroker+'},{k:'cash',l:'Verrechnungskonto (EUR)',n:1,h:'Weitere Konten dieses Brokers, z. B. ein Zinskonto, legst du im Reiter „Konten“ an.'}],
+   onSave:o=>{const cash=o.cash;delete o.cash;mutate(()=>{if(isNew){const id=uid();S.depots.push({id,...o});selDep=id;imp.dep=id;setDepCash(id,ok(cash)?cash:0)}else{const x=S.depots.find(y=>y.id===d.id);if(x){Object.assign(x,o);if(ok(cash)&&(!vk||vk.bal!==cash))setDepCash(x.id,cash)}}},isNew?'Depot angelegt':'Gespeichert');if(after)setTimeout(after,50)},
+   onDel:isNew?null:()=>mutate(()=>{S.depots=S.depots.filter(x=>x.id!==d.id);S.pos=S.pos.filter(p=>p.depot!==d.id);S.acc=(S.acc||[]).filter(a=>!(a.depot===d.id&&a.kind==='verrechnung')).map(a=>a.depot===d.id?{...a,depot:'',bank:a.bank||d.name}:a);selDep='all'},`Depot gelöscht${n?` (mit ${n} Positionen)`:''}`)})}
 
-function otherForm(o){const isNew=!o;o=o||{cat:'tagesgeld'};
-  openForm({title:isNew?'Vermögenswert anlegen':'Vermögenswert bearbeiten',val:o,fields:[{k:'name',l:'Bezeichnung',req:1,ph:'z. B. Tagesgeld ING'},{k:'cat',l:'Art',t:'sel',o:OCATS},{k:'value',l:'Wert in EUR',n:1,req:1,h:'Bei Kredit: Restschuld als positive Zahl'}],
+function otherForm(o){const isNew=!o;o=o||{cat:'vorsorge'};
+  openForm({title:isNew?'Vermögenswert anlegen':'Vermögenswert bearbeiten',val:o,fields:[{k:'name',l:'Bezeichnung',req:1,ph:'z. B. Bausparvertrag LBS'},{k:'cat',l:'Art',t:'sel',o:OCATS.filter(([k])=>!['giro','tagesgeld'].includes(k)||o.cat===k)},{k:'value',l:'Wert in EUR',n:1,req:1,h:'Bei Kredit: Restschuld als positive Zahl'}],
    onSave:x=>{ensureOwn();x.d=today();mutate(()=>{if(isNew)S.other.push({id:uid(),...x});else Object.assign(S.other.find(y=>y.id===o.id)||{},x)},isNew?'Angelegt':'Gespeichert')},
    onDel:isNew?null:()=>mutate(()=>{S.other=S.other.filter(y=>y.id!==o.id)},'Gelöscht')})}
 function incForm(x){const isNew=!x;x=x||{k:'div',d:today(),depot:S.depots[0]?.id};
@@ -768,7 +794,7 @@ function applyImport(){const depId=imp.dep||S.depots[0]?.id;const rows=imp.rows;
       else if(ok(r.value)){const ve=r.value/r.qty,rr=rate(pc);if(pc==='EUR'){p.px=ve;p.pxD=T}else if(ok(rr)){p.px=ve/rr;p.pxD=T}else if(!p.sym){p.px=ve;p.cur='EUR';p.pxD=T}}
       else if(ok(r.price)&&!r.cur&&pc==='EUR'){p.px=r.price;p.pxD=T}
       return p});
-    S.pos=[...keep,...(mode==='merge'?old.filter(p=>!used.has(p.id)):[]),...next];if(ok(imp.cash)){const dd=S.depots.find(x=>x.id===depId);if(dd)dd.cash=imp.cash}if(imp.income)S.income=(S.income||[]).filter(x=>x.depot!==depId).concat(imp.income.map(x=>({...x,id:uid(),depot:depId})));if(imp.ledger)S.tx={...(S.tx||{}),[depId]:imp.ledger}},`${rows.length} Positionen in ${depName(depId)} übernommen`);
+    S.pos=[...keep,...(mode==='merge'?old.filter(p=>!used.has(p.id)):[]),...next];if(ok(imp.cash))setDepCash(depId,imp.cash,imp.asOf);if(imp.income)S.income=(S.income||[]).filter(x=>x.depot!==depId).concat(imp.income.map(x=>({...x,id:uid(),depot:depId})));if(imp.ledger)S.tx={...(S.tx||{}),[depId]:imp.ledger}},`${rows.length} Positionen in ${depName(depId)} übernommen`);
   imp={dep:depId,rows:null,err:null,mode:'replace',src:'',pdf:null};render(true)}
 async function readFile(f){const buf=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
 
@@ -778,10 +804,11 @@ async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);toas
 function mergeIn(s){const n={...S,depots:S.depots.map(d=>({...d})),pos:[...S.pos],watch:[...S.watch],metals:[...S.metals]};let nd=0,np=0;
   const idm={};n.tx={...(S.tx||{})};
   for(const d of s.depots){const ex=n.depots.find(x=>x.name.trim().toLowerCase()===String(d.name||'').trim().toLowerCase());const id=ex?ex.id:uid();idm[d.id]=id;if(s.tx?.[d.id])n.tx[id]=s.tx[d.id];
-    if(ex){ex.cash=d.cash;n.pos=n.pos.filter(p=>p.depot!==id)}else{n.depots.push({...d,id});nd++}
+    if(ex){n.pos=n.pos.filter(p=>p.depot!==id)}else{const{cash,...dd}=d;n.depots.push({...dd,id});nd++}
     for(const p of s.pos.filter(p=>p.depot===d.id)){const old=S.pos.find(o=>o.depot===id&&((p.isin&&o.isin===p.isin)||o.name===p.name));n.pos.push({...p,id:uid(),depot:id,...(old?{stop:old.stop??p.stop,target:old.target??p.target,cost:ok(p.cost)?p.cost:old.cost}:{})});np++}}
   const key=x=>(x.sym||x.name||'').toLowerCase();for(const w of s.watch)if(!n.watch.some(x=>key(x)===key(w)))n.watch.push({...w,id:uid()});
   for(const m of s.metals)if(!n.metals.some(x=>x.name===m.name&&x.metal===m.metal))n.metals.push({...m,id:uid()});
+  n.acc=(S.acc||[]).map(a=>({...a}));for(const a of s.acc||[]){const dep=a.depot?idm[a.depot]||'':'';const ex=n.acc.find(x=>x.depot===dep&&(a.kind==='verrechnung'&&dep?x.kind==='verrechnung':x.name===a.name&&String(x.bank||'')===String(a.bank||'')));if(ex){ex.bal=a.bal;ex.d=a.d;if(ok(a.rate))ex.rate=a.rate}else n.acc.push({...a,id:uid(),depot:dep})}
   n.other=[...(S.other||[])];for(const o of s.other||[])if(!n.other.some(x=>x.name===o.name))n.other.push({...o,id:uid()});n.income=[...(S.income||[])];
   const own=new Set((S.snap||[]).map(x=>x.d)),mk=o=>{const r={};for(const [k,v] of Object.entries(o||{}))r[k.startsWith('D:')&&idm[k.slice(2)]?'D:'+idm[k.slice(2)]:k]=v;return r};
   n.snap=[...(S.snap||[]),...(s.snap||[]).filter(x=>!own.has(x.d)).map(x=>({d:x.d,v:mk(x.v),c:mk(x.c)}))].sort((a,b)=>a.d<b.d?-1:1);
@@ -815,6 +842,7 @@ document.addEventListener('click',async e=>{{const vg=e.target.closest?.('[data-
   else if(act==='preset'){ensureOwn();metalForm(null,PRESETS[+a.dataset.i])}
   else if(act==='add-dep'){ensureOwn();depForm()}
   else if(act==='add-other'){ensureOwn();otherForm()}
+  else if(act==='add-acc'){ensureOwn();accForm()}
   else if(act==='add-inc'){ensureOwn();if(needDep(()=>incForm()))incForm()}
   else if(act==='edit-dep'){if(sample){toast('Beispieldaten sind nicht bearbeitbar.');return}depForm(S.depots.find(d=>d.id===id))}
   else if(act==='imp-for'){if(id)imp.dep=id}
@@ -827,7 +855,7 @@ document.addEventListener('click',async e=>{{const vg=e.target.closest?.('[data-
   else if(act==='restore'){restoreFrom($('#restore')?.value||'')}
 });
 function editRow(r){if(sample){toast('Beispieldaten sind nicht bearbeitbar. Oben „Mit eigenen Daten starten“.');return}const id=r.dataset.id,k=r.dataset.edit;
-  if(k==='pos')posForm(S.pos.find(x=>x.id===id));else if(k==='watch')watchForm(S.watch.find(x=>x.id===id));else if(k==='metal')metalForm(S.metals.find(x=>x.id===id));else if(k==='other')otherForm(S.other.find(x=>x.id===id));else if(k==='inc')incForm(S.income.find(x=>x.id===id))}
+  if(k==='pos')posForm(S.pos.find(x=>x.id===id));else if(k==='watch')watchForm(S.watch.find(x=>x.id===id));else if(k==='metal')metalForm(S.metals.find(x=>x.id===id));else if(k==='other')otherForm(S.other.find(x=>x.id===id));else if(k==='acc')accForm(S.acc.find(x=>x.id===id));else if(k==='inc')incForm(S.income.find(x=>x.id===id))}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[data-edit]'))editRow(e.target);if(e.key==='Enter'&&e.target.matches?.('tr[data-act]'))e.target.click();
   const ch=e.target.closest?.('.chart');if(ch&&CH&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();CH.i=Math.max(0,Math.min(CH.t.length-1,(CH.i??CH.t.length-1)+(e.key==='ArrowLeft'?-1:1)));chartAt(ch,CH.i)}});
 document.addEventListener('pointermove',e=>{const ch=e.target.closest?.('.chart');if(ch)chartHover(ch,e.clientX)});

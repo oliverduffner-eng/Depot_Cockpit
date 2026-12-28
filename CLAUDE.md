@@ -32,7 +32,7 @@ Bestände liegen nur im Browser (`localStorage`, Schlüssel `dc_s`). Übertragun
 
 ## Datenmodell im Browser (`dc_s`)
 
-`{v:2, depots:[{id,name,cash}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],
+`{v:2, depots:[{id,name}], acc:[{id,name,bank,kind:'verrechnung'|'giro'|'tagesgeld'|'festgeld'|'sonst',bal,rate,d,depot}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],
 watch:[{id,name,sym,cur,px,pxD,entry,stop,target,fv,note}], metals:[{id,metal,name,g,n,cost}],
 income:[{id,depot,d,name,isin,k:'div'|'zins'|'steuer',brutto,steuer}], other:[{id,name,cat,value,d}],
 snap:[{d,v:{'D:<depotId>',G,S,O},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
@@ -40,12 +40,15 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
 - `px`/`cur` = manueller Kurs; Live-Kurs aus `market.json` hat Vorrang und wird in `cur` umgerechnet (`eff()`).
 - `cost` = Einstand gesamt in EUR. `other.cat==='kredit'` wird vom Gesamtvermögen abgezogen.
+- Konten (Reiter „Konten“, `vKonten()`): alles Geld auf Konten. `acc.depot` gesetzt = zählt beim Depot (`depCash()`), sonst frei (`accFree()`,
+  Verlauf-Baustein `A`). Importe setzen das Verrechnungskonto des Depots (`setDepCash()`). Alte Daten (`depots[].cash`, `other` mit giro/tagesgeld)
+  werden in `norm()` einmalig per `migrateAcc()` zu Konten. `other` = nur noch Bauspar, Vorsorge, Immobilie, Fahrzeug, Sonstiges, Kredit.
 - `metals[].d` = Kaufdatum (für den Verlauf, optional).
 
 ## Verlauf (Reiter „Verlauf“)
 
 - `snap`: ein Tagesstand je Tag, an dem das Cockpit mit Kursen geöffnet bzw. gespeichert wird (`takeSnap()`),
-  Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id`, Gold `G`, Silber `S`, weitere Werte netto `O`.
+  Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id` (inkl. verknüpfter Konten), Gold `G`, Silber `S`, freie Konten `A`, weitere Werte netto `O`.
   `X:K` = Krypto über alle Depots (Teilmenge der Depots, zählt nicht in Gesamt/Wertpapiere; `c` = Einstand). Reiter „Krypto“: `vKrypto()`.
 - `tx[depotId]`: aus dem TR-Transaktionsexport. `ev`=[Datum, ISIN, ΔStück, ΔEinstand], `sp`=Splits [Datum, ISIN, Faktor],
   `cf`=[Datum, ΔKonto, ΔEinzahlung] (Einzahlung = CASH-Typen mit INBOUND/OUTBOUND/INPAYMENT/CARD_TRANSACTION …).
