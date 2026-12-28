@@ -299,13 +299,13 @@ function val(p){const e=eff(p),r=rate(e.cur);return ok(p.qty)&&ok(e.px)&&ok(r)?p
 function spot(m){const man=num(S.set.man?.[m==='gold'?'XAU':'XAG']);if(ok(man))return man;const u=MD.q[m==='gold'?K.gold:K.silver]?.px,r=rate('USD');return ok(u)&&ok(r)?u*r:null}
 function mval(x){const s=spot(x.metal);if(!ok(s)||!ok(x.g)||!ok(x.n))return null;const hc=(num(x.metal==='gold'?S.set.hcGold:S.set.hcSilver)||0)/100;return x.n*x.g/OZ*s*(1-hc)}
 const d200=i=>ok(i.px)&&ok(i.sma200)&&i.sma200?i.px/i.sma200-1:null;
-function calc(){const r={dep:0,cash:0,cost:0,gv:0,phys:0,physG:0,physS:0,etcG:0,etcS:0,byCls:{},byCur:{},byDep:{},noPx:0,total:0};
+function calc(){const r={dep:0,kry:0,othBy:{},cash:0,cost:0,gv:0,phys:0,physG:0,physS:0,etcG:0,etcS:0,byCls:{},byCur:{},byDep:{},noPx:0,total:0};
   const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
   for(const d of S.depots){const c=num(d.cash)||0;r.cash+=c;add(r.byDep,d.name,c)}
-  for(const p of S.pos){const v=val(p);if(!ok(v)){r.noPx++;continue}r.dep+=v;add(r.byCls,CLS[p.type]||'Sonstiges',v);const c=eff(p).cur;add(r.byCur,c==='GBX'?'GBP':c,v);add(r.byDep,depName(p.depot),v);if(p.type==='gold')r.etcG+=v;if(p.type==='silver')r.etcS+=v;if(ok(p.cost)){r.cost+=p.cost;r.gv+=v-p.cost}}
+  for(const p of S.pos){const v=val(p);if(!ok(v)){r.noPx++;continue}r.dep+=v;add(r.byCls,CLS[p.type]||'Sonstiges',v);const c=eff(p).cur;add(r.byCur,c==='GBX'?'GBP':c,v);add(r.byDep,depName(p.depot),v);if(p.type==='gold')r.etcG+=v;if(p.type==='silver')r.etcS+=v;if(p.type==='krypto')r.kry+=v;if(ok(p.cost)){r.cost+=p.cost;r.gv+=v-p.cost}}
   for(const m of S.metals){const v=mval(m);if(!ok(v))continue;r.phys+=v;if(m.metal==='gold')r.physG+=v;else r.physS+=v;add(r.byCls,'Edelmetall',v);add(r.byCur,'Edelmetall physisch',v);if(ok(m.cost)){r.cost+=m.cost;r.gv+=v-m.cost}}
   if(r.cash){add(r.byCls,'Cash',r.cash);add(r.byCur,'EUR',r.cash)}
-  r.oth=0;r.debt=0;for(const o of S.other||[]){const v=num(o.value)||0;if(o.cat==='kredit'){r.debt+=v;continue}r.oth+=v;add(r.byCls,OCAT[o.cat]||'Sonstiges',v);add(r.byCur,'EUR',v)}
+  r.oth=0;r.debt=0;for(const o of S.other||[]){const v=num(o.value)||0;if(o.cat==='kredit'){r.debt+=v;continue}r.oth+=v;add(r.othBy,o.cat||'sonst',v);add(r.byCls,OCAT[o.cat]||'Sonstiges',v);add(r.byCur,'EUR',v)}
   r.total=r.dep+r.cash+r.phys+r.oth-r.debt;r.metal=r.physG+r.physS+r.etcG+r.etcS;return r}
 function consolidated(){const g=new Map();for(const p of S.pos){const k=(p.isin||p.sym||p.name||p.id).toUpperCase();const v=val(p);
   const e=g.get(k)||{name:p.name,sym:symOf(p),qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
@@ -336,7 +336,8 @@ function vOver(){const c=calc(),T=c.total,sig=signals(),con=consolidated();
 return `<section class="hero"><div class="field">
 <p class="lab">Dein <em>Gesamtvermögen</em></p><div class="big">${eur(T)}</div>
 <p class="${cls(c.gv)}">Gewinn/Verlust ${eur(c.gv)} · ${pct(c.cost?c.gv/c.cost:null)}</p><a class="more" href="#verlauf">Verlauf und Monatsauswertung</a>
-<ul class="kv"><li><span>Depots (${S.depots.length})</span><b>${eur(c.dep)}</b></li><li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${c.oth?`<li><span>Weitere Vermögenswerte</span><b>${eur(c.oth)}</b></li>`:''}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}<li><span>Edelmetall gesamt inkl. ETCs</span><b>${eur(c.metal)}</b></li></ul>
+<ul class="kv"><li><span>Wertpapiere in ${S.depots.length} Depot${S.depots.length===1?'':'s'}</span><b>${eur(c.dep-c.kry)}</b></li>${c.kry?`<li><span>Krypto</span><b>${eur(c.kry)}</b></li>`:''}<li><span>Verrechnungskonten</span><b>${eur(c.cash)}</b></li><li><span>Edelmetall physisch</span><b>${eur(c.phys)}</b></li>${OCATS.filter(([k])=>c.othBy[k]).map(([k,l])=>`<li><span>${esc(l)}</span><b>${eur(c.othBy[k])}</b></li>`).join('')}${c.debt?`<li><span>Kredite</span><b>−${eur(c.debt)}</b></li>`:''}</ul>
+<p class="stand" style="margin-top:0">Edelmetall gesamt, also physisch plus Gold- und Silber-ETCs im Depot: <b>${eur(c.metal)}</b> · ${pctU(T?c.metal/T:null)} vom Vermögen. Minen-ETFs zählen nicht dazu.</p>
 <p class="stand">${esc(stand())}${c.noPx?` · ${c.noPx} Position${c.noPx>1?'en':''} ohne Kurs`:''}</p></div>
 <div class="side"><h2><em>Aufteilung</em></h2>${bars(c.byCls,T,['Edelmetall'])}
 <h3><span>Edelmetallquote</span><span>${pctU(T?c.metal/T:null)}</span></h3>
