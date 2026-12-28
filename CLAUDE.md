@@ -10,7 +10,8 @@ Persönliches Vermögens-Dashboard. Antworten und Texte auf Deutsch, kurz und oh
   Kurs, Vortag, 50/200-Tage-Linie, RSI 14, 52-Wochen-Hoch/Tief, 90-Tage-Verlauf, Währung; dazu
   Wechselkurse (EUR je Fremdwährung). Indizes, VIX, Gold (GC=F), Silber (SI=F) immer dabei.
 - `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
-- `config/history-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel für verkaufte Wertpapiere (nur für den Verlauf).
+- `config/isin-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel (`-` = nicht handelbar, Wert 0). Steht in `market.json` als `isin`;
+  Positionen ohne eigenes Kürzel nutzen es automatisch (`symOf()`), beim Import wird es übernommen. Dazu Verlauf für verkaufte Wertpapiere.
 - `site/data/history.json` – Wochenschlusskurse 6 Jahre (`w`, `p`, `cur`, `isin`), wird pro Lauf erzeugt bzw.
   einmal täglich neu geholt (sonst von der Seite übernommen, `PAGES_URL`). Nicht im Repo eingecheckt.
 - `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm.

@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover - nur lokal ohne Paket
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "config" / "symbols.txt"
-HMAP = ROOT / "config" / "history-map.txt"
+HMAP = ROOT / "config" / "isin-map.txt"
 OUT = ROOT / "site" / "data" / "market.json"
 HIST = ROOT / "site" / "data" / "history.json"
 
@@ -213,7 +213,7 @@ def stooq(t: str) -> dict | None:
 
 
 def read_map() -> dict[str, str]:
-    """ISIN bzw. Krypto-Kürzel -> Yahoo-Kürzel für verkaufte Wertpapiere (nur für den Verlauf)."""
+    """ISIN bzw. Krypto-Kürzel -> Yahoo-Kürzel ("-" = nicht handelbar)."""
     m: dict[str, str] = {}
     if HMAP.exists():
         for line in HMAP.read_text(encoding="utf-8").splitlines():
@@ -333,13 +333,14 @@ def main() -> int:
         "fx": fx,
         "q": q,
         "missing": missing,
+        "isin": read_map(),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    # Wochenverlauf (6 Jahre) für den Reiter „Verlauf“, inkl. verkaufter Wertpapiere aus history-map.txt
+    # Wochenverlauf (6 Jahre) für den Reiter „Verlauf“, inkl. verkaufter Wertpapiere aus isin-map.txt
     hmap = read_map()
-    extra = [t for t in dict.fromkeys(hmap.values()) if t not in all_t]
+    extra = [t for t in dict.fromkeys(hmap.values()) if t != "-" and t not in all_t]
     hcurs = {t: curs.get(t) or (currency_of(t) if t in extra else guess_cur(t)) for t in all_t + extra}
     hfx = sorted({("GBP" if c == "GBX" else c) for c in hcurs.values()} - {"EUR"} - set(need_fx))
     hist_t = all_t + extra + [f"EUR{c}=X" for c in hfx]

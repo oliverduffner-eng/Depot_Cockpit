@@ -249,7 +249,7 @@ income:[{id:'i1',depot:'a',d:'2026-11-13',name:'Apple',isin:'US0378331005',k:'di
 set:{...blankSet(),vix:16.4,vixD:T}}}
 
 let S=sampleS(),sample=true,selDep='all',imp={dep:null,rows:null,err:null,mode:'replace',src:''},pend=false;
-let MD={updated:null,fx:{},q:{},missing:[]},mdErr='';
+let MD={updated:null,fx:{},q:{},missing:[],isin:{}},mdErr='';
 const hist=[];
 function norm(s){const b=blank();s=s&&typeof s==='object'?s:{};return{v:2,depots:Array.isArray(s.depots)?s.depots:[],pos:Array.isArray(s.pos)?s.pos:[],watch:Array.isArray(s.watch)?s.watch:[],metals:Array.isArray(s.metals)?s.metals:[],income:Array.isArray(s.income)?s.income:[],other:Array.isArray(s.other)?s.other:[],snap:Array.isArray(s.snap)?s.snap:[],tx:s.tx&&typeof s.tx==='object'?s.tx:{},set:{...b.set,...(s.set||{}),man:{...((s.set||{}).man||{})}}}}
 try{const raw=localStorage.getItem('dc_s');if(raw){S=norm(JSON.parse(raw));sample=false}}catch(e){}
@@ -262,7 +262,7 @@ function needDep(next){if(S.depots.length)return true;depForm(null,next);return 
 
 /* ---------- Marktdaten ---------- */
 async function loadMD(manual){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const j=await r.json();
-  MD={updated:j.updated||null,fx:j.fx||{},q:j.q||{},missing:Array.isArray(j.missing)?j.missing:[]};mdErr='';save()}
+  MD={updated:j.updated||null,fx:j.fx||{},q:j.q||{},missing:Array.isArray(j.missing)?j.missing:[],isin:j.isin&&typeof j.isin==='object'?j.isin:{}};mdErr='';save()}
   catch(e){mdErr='Kursdatei nicht erreichbar.'}
   render();if(manual)toast(mdErr||(MD.updated?'Kurse vom '+tDE(MD.updated):'Noch keine Kurse – der erste Lauf auf GitHub steht aus.'))}
 /* ---------- Kurse beim Öffnen anstoßen (GitHub, Schlüssel nur auf diesem Gerät) ---------- */
@@ -286,11 +286,14 @@ async function reloadClick(){if(!ghTok()||!REPO)return loadMD(true);await loadMD
 function rate(c){c=(c||'EUR').toUpperCase();if(c==='EUR')return 1;if(c==='GBX'){const g=rate('GBP');return ok(g)?g/100:null}
   const m=num(S.set.man?.[c]);if(ok(m))return m;const f=MD.fx?.[c];return ok(f)?f:null}
 const depName=id=>S.depots.find(d=>d.id===id)?.name||'Ohne Depot';
-const symOf=x=>(x.sym||'').trim().toUpperCase();
+const mapSym=isin=>{const t=MD.isin[(isin||'').trim().toUpperCase()];return t&&t!=='-'?t:''};
+const deadPos=x=>!(x.sym||'').trim()&&MD.isin[(x.isin||'').trim().toUpperCase()]==='-';
+const symOf=x=>(x.sym||'').trim().toUpperCase()||mapSym(x.isin);
 const ind=sym=>MD.q[(sym||'').trim().toUpperCase()]||{};
 function eff(x){const q=MD.q[symOf(x)];
-  if(q&&ok(q.px)){const qc=q.cur||guessCur(x.sym),xc=x.cur||qc;let f=1;if(qc!==xc){const a=rate(qc),b=rate(xc);f=ok(a)&&ok(b)&&b?a/b:null}
+  if(q&&ok(q.px)){const qc=q.cur||guessCur(symOf(x)),xc=x.cur||qc;let f=1;if(qc!==xc){const a=rate(qc),b=rate(xc);f=ok(a)&&ok(b)&&b?a/b:null}
     if(ok(f))return{px:q.px*f,cur:xc,d:q.d,live:true,f};if(ok(rate(qc)))return{px:q.px,cur:qc,d:q.d,live:true,f:null}}
+  if(!ok(x.px)&&deadPos(x))return{px:0,cur:x.cur||'EUR',d:null,live:false,f:null,dead:true};
   return{px:x.px,cur:x.cur||'EUR',d:x.pxD,live:false,f:null}}
 function val(p){const e=eff(p),r=rate(e.cur);return ok(p.qty)&&ok(e.px)&&ok(r)?p.qty*e.px*r:null}
 function spot(m){const man=num(S.set.man?.[m==='gold'?'XAU':'XAG']);if(ok(man))return man;const u=MD.q[m==='gold'?K.gold:K.silver]?.px,r=rate('USD');return ok(u)&&ok(r)?u*r:null}
@@ -305,7 +308,7 @@ function calc(){const r={dep:0,cash:0,cost:0,gv:0,phys:0,physG:0,physS:0,etcG:0,
   r.oth=0;r.debt=0;for(const o of S.other||[]){const v=num(o.value)||0;if(o.cat==='kredit'){r.debt+=v;continue}r.oth+=v;add(r.byCls,OCAT[o.cat]||'Sonstiges',v);add(r.byCur,'EUR',v)}
   r.total=r.dep+r.cash+r.phys+r.oth-r.debt;r.metal=r.physG+r.physS+r.etcG+r.etcS;return r}
 function consolidated(){const g=new Map();for(const p of S.pos){const k=(p.isin||p.sym||p.name||p.id).toUpperCase();const v=val(p);
-  const e=g.get(k)||{name:p.name,sym:p.sym,qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
+  const e=g.get(k)||{name:p.name,sym:symOf(p),qty:0,v:0,cost:0,hasCost:true,deps:new Set()};
   e.qty+=p.qty||0;e.v+=v||0;if(ok(p.cost))e.cost+=p.cost;else e.hasCost=false;e.deps.add(depName(p.depot));g.set(k,e)}
   return [...g.values()].sort((a,b)=>b.v-a.v)}
 function wsig(w){const p=eff(w).px;if(!ok(p))return{k:'',t:'Kein Kurs'};
@@ -361,8 +364,8 @@ ${missHint()}
 <div class="chips">${ids.map(id=>`<button class="chip" data-act="dep-sel" data-id="${esc(id)}" aria-pressed="${id===selDep}">${esc(id==='all'?'Alle':depName(id))}</button>`).join('')}</div>
 <div class="dhead"><div class="stat m"><span>${esc(d?d.name:'Alle Depots')}</span><b>${eur(v+cash)}</b></div><div class="stat"><span>Wertpapiere</span><b>${eur(v)}</b></div><div class="stat"><span>Verrechnungskonto</span><b>${eur(cash)}</b></div><div class="stat"><span>Gewinn/Verlust</span><b class="${cls(gv)}">${eur(gv)}</b><small class="mut">${pct(cost?gv/cost:null)}</small></div></div>
 <div class="tools"><input type="search" id="pfilter" placeholder="Position suchen" aria-label="Position suchen"><button class="btn sm pri" data-act="add-pos">+ Position</button><a class="btn sm ghost" href="#daten" data-act="imp-for" data-id="${esc(d?d.id:'')}">CSV hochladen</a></div>
-${list.length?`<div class="scroll"><table class="stack" id="ptab"><thead><tr><th>Position</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Signal</th></tr></thead><tbody>${list.map(p=>{const pv=val(p),g=ok(pv)&&ok(p.cost)?pv-p.cost:null,i=ind(p.sym),e=eff(p);
-return `<tr data-edit="pos" data-id="${esc(p.id)}" data-f="${esc((p.name+' '+(p.sym||'')+' '+(p.isin||'')).toLowerCase())}" tabindex="0"><td><b>${esc(p.name)}</b><small>${esc([p.sym,selDep==='all'?depName(p.depot):'',TYPES.find(t=>t[0]===p.type)?.[1]].filter(Boolean).join(' · '))}</small></td><td class="n">${fmt(p.qty,qd(p.qty))}</td><td class="n">${fmt(e.px)} ${esc(e.cur)}<small>${e.live?dDE(e.d)+(ok(i.chg)?' · '+pct(i.chg):''):'manuell '+dDE(e.d)}</small></td><td class="n"><b>${eur(pv)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(ok(g)&&p.cost?g/p.cost:null)}</small></td><td class="n">${pctU(v?pv/v:null)}</td><td>${pill(psig(p))}${trend(i)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Keine Positionen in diesem Depot. „+ Position“ oder „CSV hochladen“.</p>'}</section>`}
+${list.length?`<div class="scroll"><table class="stack" id="ptab"><thead><tr><th>Position</th><th class="n">Stück</th><th class="n">Kurs</th><th class="n">Wert</th><th class="n">G/V</th><th class="n">Anteil</th><th>Signal</th></tr></thead><tbody>${list.map(p=>{const pv=val(p),g=ok(pv)&&ok(p.cost)?pv-p.cost:null,i=ind(symOf(p)),e=eff(p);
+return `<tr data-edit="pos" data-id="${esc(p.id)}" data-f="${esc((p.name+' '+(p.sym||'')+' '+(p.isin||'')).toLowerCase())}" tabindex="0"><td><b>${esc(p.name)}</b><small>${esc([symOf(p),selDep==='all'?depName(p.depot):'',TYPES.find(t=>t[0]===p.type)?.[1]].filter(Boolean).join(' · '))}</small></td><td class="n">${fmt(p.qty,qd(p.qty))}</td><td class="n">${fmt(e.px)} ${esc(e.cur)}<small>${e.live?dDE(e.d)+(ok(i.chg)?' · '+pct(i.chg):''):e.dead?'nicht handelbar':'manuell '+dDE(e.d)}</small></td><td class="n"><b>${eur(pv)}</b></td><td class="n ${cls(g)}">${eur(g)}<small>${pct(ok(g)&&p.cost?g/p.cost:null)}</small></td><td class="n">${pctU(v?pv/v:null)}</td><td>${pill(psig(p))}${trend(i)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Keine Positionen in diesem Depot. „+ Position“ oder „CSV hochladen“.</p>'}</section>`}
 
 function vMarkt(){const sx=ind(K.spx),dx=ind(K.dax),nx=ind(K.ndx),vq=ind(K.vix);const vLive=ok(vq.px),vx=vLive?vq.px:num(S.set.vix),vz=vixZone(vx);
   const tr=[d200(sx),d200(dx)].filter(ok);const below=tr.filter(x=>x<0).length;let score=0;if(tr.length)score+=below===0?0:below===tr.length?2:1;if(vz)score+=vz.k;
@@ -586,8 +589,10 @@ function icsText(){const u=location.href.split('#')[0]+'#verlauf',pad=n=>String(
 
 const VIEWS={uebersicht:vOver,verlauf:vVerlauf,depots:vDep,ertraege:vErtr,markt:vMarkt,watchlist:vWatch,edelmetall:vMetal,daten:vDaten};
 const curView=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'uebersicht'};
+let lastView='';
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
-  const v=curView();view.innerHTML=VIEWS[v]();document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));renderBanner()}
+  const v=curView(),keep=v===lastView?[...view.querySelectorAll('.chips')].map(c=>c.scrollLeft):[];view.innerHTML=VIEWS[v]();lastView=v;
+  view.querySelectorAll('.chips').forEach((c,i)=>{if(keep[i])c.scrollLeft=keep[i];const on=c.querySelector('[aria-pressed=true]');if(on&&c.scrollWidth>c.clientWidth){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft||r>c.scrollLeft+c.clientWidth)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));renderBanner()}
 function renderBanner(){$('#banner').innerHTML=sample?`<div class="banner"><div class="in"><span><b>Beispieldaten.</b> Nichts davon ist gespeichert oder dein echter Bestand.</span><button class="btn sm" data-act="own">Mit eigenen Daten starten</button></div></div>`:''}
 view.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!view.contains(document.activeElement))render()},0));
 addEventListener('hashchange',()=>{render(true);scrollTo(0,0)});
@@ -712,7 +717,7 @@ function guessType(n){n=n||'';if(/xetra-gold|euwax gold|gold.*(etc|physical|bull
 function applyImport(){const depId=imp.dep||S.depots[0]?.id;const rows=imp.rows;if(!rows||!depId)return;const mode=imp.mode;
   mutate(()=>{const old=S.pos.filter(p=>p.depot===depId),keep=S.pos.filter(p=>p.depot!==depId),used=new Set(),T=today();
     const next=rows.map(r=>{const m=old.find(p=>!used.has(p.id)&&((r.isin&&p.isin===r.isin)||(!r.isin&&(p.name||'').toLowerCase()===r.name.toLowerCase())));if(m)used.add(m.id);
-      const p=m?{...m}:{id:uid(),depot:depId,name:r.name,isin:r.isin,sym:r.sym||'',cur:(r.cur&&ok(r.price)&&!ok(r.value))?r.cur:'EUR',type:r.type||guessType(r.name),stop:null,target:null};if(m&&!m.sym&&r.sym)p.sym=r.sym;
+      const p=m?{...m}:{id:uid(),depot:depId,name:r.name,isin:r.isin,sym:r.sym||'',cur:(r.cur&&ok(r.price)&&!ok(r.value))?r.cur:'EUR',type:r.type||guessType(r.name),stop:null,target:null};if(m&&!m.sym&&r.sym)p.sym=r.sym;if(!p.sym&&mapSym(p.isin))p.sym=mapSym(p.isin);
       p.qty=r.qty;if(ok(r.cost))p.cost=r.cost;const pc=p.cur||'EUR';
       if(ok(r.price)&&r.cur&&r.cur===pc){p.px=r.price;p.pxD=T}
       else if(ok(r.value)){const ve=r.value/r.qty,rr=rate(pc);if(pc==='EUR'){p.px=ve;p.pxD=T}else if(ok(rr)){p.px=ve/rr;p.pxD=T}else if(!p.sym){p.px=ve;p.cur='EUR';p.pxD=T}}
