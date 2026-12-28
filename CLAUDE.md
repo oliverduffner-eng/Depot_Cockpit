@@ -34,6 +34,9 @@ Das Repo ist öffentlich. **Keine Stückzahlen, Beträge, Kontostände oder Depo
 Bestände liegen nur im Browser (`localStorage`, Schlüssel `dc_s`). Übertragung zwischen Geräten
 über „Daten → Als Datei sichern / Datei einspielen“.
 
+Demo: `?demo` an der Adresse zeigt Beispieldaten, alles bearbeitbar, aber `save()` schreibt nichts, kein GitHub-Anstoß,
+keine Schlüssel-Box. Eigene Daten im selben Browser bleiben unberührt.
+
 ## Datenmodell im Browser (`dc_s`)
 
 `{v:2, depots:[{id,name}], acc:[{id,name,bank,kind:'verrechnung'|'giro'|'tagesgeld'|'festgeld'|'sonst',bal,rate,d,depot}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],

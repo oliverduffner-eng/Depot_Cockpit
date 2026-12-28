@@ -52,7 +52,7 @@ label input,label select,label textarea{color:var(--ink)}
 label small{font-weight:400}
 #banner:empty{display:none}
 .banner{background:var(--ink);color:var(--bg)}.banner .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}
-.banner .btn{color:var(--bg);border-color:var(--bg)}
+.banner .btn{color:var(--bg);border-color:var(--bg)}.banner a.btn{text-decoration:none}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .sec{padding:28px 16px 8px}.sec>h2{font-size:calc(28px*var(--hs));margin-bottom:14px}
 .sec-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.sec-h h2{font-size:calc(28px*var(--hs));margin-right:auto}
@@ -254,14 +254,15 @@ other:[{id:'o1',name:'Bausparvertrag',cat:'bauspar',value:3200,d:T}],
 income:[{id:'i1',depot:'a',d:'2026-11-13',name:'Apple',isin:'US0378331005',k:'div',brutto:6.2,steuer:-1.64},{id:'i2',depot:'a',d:'2026-05-16',name:'SAP',isin:'DE0007164600',k:'div',brutto:47,steuer:-12.4},{id:'i3',depot:'a',d:'2025-05-15',name:'SAP',isin:'DE0007164600',k:'div',brutto:44,steuer:-11.6},{id:'i4',depot:'a',d:'2026-12-01',name:'Zinsen',isin:'',k:'zins',brutto:3.1,steuer:-0.82}],
 set:{...blankSet(),vix:16.4,vixD:T}}}
 
-let S=sampleS(),sample=true,selDep='all',imp={dep:null,rows:null,err:null,mode:'replace',src:''},pend=false;
+const DEMO=/(^|[?&])demo(=|&|$)/.test(location.search.slice(1));
+let S=sampleS(),sample=!DEMO,selDep='all',imp={dep:null,rows:null,err:null,mode:'replace',src:''},pend=false;
 let MD={updated:null,fx:{},q:{},missing:[],isin:{}},mdErr='';
 const hist=[];
 function norm(s){const b=blank();s=s&&typeof s==='object'?s:{};const r={v:2,depots:Array.isArray(s.depots)?s.depots:[],pos:Array.isArray(s.pos)?s.pos:[],watch:Array.isArray(s.watch)?s.watch:[],metals:Array.isArray(s.metals)?s.metals:[],income:Array.isArray(s.income)?s.income:[],other:Array.isArray(s.other)?s.other:[],acc:Array.isArray(s.acc)?s.acc:null,snap:Array.isArray(s.snap)?s.snap:[],tx:s.tx&&typeof s.tx==='object'?s.tx:{},set:{...b.set,...(s.set||{}),man:{...((s.set||{}).man||{})}}};if(!r.acc)r.acc=migrateAcc(r);else for(const d of r.depots)delete d.cash;return r}
-try{const raw=localStorage.getItem('dc_s');if(raw){S=norm(JSON.parse(raw));sample=false}}catch(e){}
+if(DEMO)S=norm(S);else try{const raw=localStorage.getItem('dc_s');if(raw){S=norm(JSON.parse(raw));sample=false}}catch(e){}
 
 let tSave=null;
-function save(){if(sample)return;clearTimeout(tSave);tSave=setTimeout(()=>{try{takeSnap();localStorage.setItem('dc_s',JSON.stringify(S));localStorage.setItem('dc_saved',new Date().toISOString())}catch(e){toast('Speichern im Browser nicht möglich.')}},250)}
+function save(){if(sample||DEMO)return;clearTimeout(tSave);tSave=setTimeout(()=>{try{takeSnap();localStorage.setItem('dc_s',JSON.stringify(S));localStorage.setItem('dc_saved',new Date().toISOString())}catch(e){toast('Speichern im Browser nicht möglich.')}},250)}
 function mutate(fn,msg){hist.push(JSON.stringify(S));if(hist.length>30)hist.shift();fn();save();render(true);if(msg)toast(msg,true)}
 function ensureOwn(){if(!sample)return true;S=blank();sample=false;hist.length=0;save();render(true);toast('Beispieldaten entfernt.');return true}
 function needDep(next){if(S.depots.length)return true;depForm(null,next);return false}
@@ -278,7 +279,7 @@ async function checkUpdate(){if(APPV.startsWith('__'))return;try{const r=await f
 function showUpd(){if(document.getElementById('upd'))return;const b=document.createElement('div');b.id='upd';b.className='updbar';b.setAttribute('role','status');b.innerHTML='<span>Neue Version des Cockpits ist da.</span><button type="button" class="btn sm pri" data-act="app-upd">Jetzt laden</button>';document.body.appendChild(b)}
 async function appUpdate(){const b=document.querySelector('#upd button');if(b){b.disabled=true;b.textContent='Lädt …'}try{await fetch(location.pathname+location.search,{cache:'reload'});await fetch('version.json',{cache:'reload'})}catch(e){}location.reload()}
 const GHK='dc_gh',GHT='dc_ghT';let ghBusy=false;
-const ghTok=()=>{try{return localStorage.getItem(GHK)||''}catch(e){return ''}};
+const ghTok=()=>{if(DEMO)return '';try{return localStorage.getItem(GHK)||''}catch(e){return ''}};
 const mdAge=()=>MD.updated?(Date.now()-Date.parse(MD.updated))/6e4:Infinity;
 function paintGh(){const b=document.querySelector('.acts [data-act=reload]');if(b){b.textContent=ghBusy?'Kurse kommen …':'Kurse laden';b.disabled=ghBusy}}
 async function ghTrigger(manual){const tok=ghTok();if(!tok||!REPO||ghBusy)return 'skip';let last=0;try{last=+localStorage.getItem(GHT)||0}catch(e){}
@@ -435,7 +436,7 @@ ${S.metals.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stüc
 function vDaten(){const dep=imp.dep||(S.depots[0]?.id||'');const miss=missingSyms(),bad=miss.filter(s=>MD.missing.includes(s)),add=miss.filter(s=>!MD.missing.includes(s));let saved='';try{saved=localStorage.getItem('dc_saved')||''}catch(e){}
   return `<section class="wrap sec"><h2>Deine <em>Daten</em></h2>
 ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':`<div class="box"><h3>Als App auf den Home-Bildschirm</h3><p style="margin:0"><b>iPhone:</b> Seite in Safari öffnen, Teilen-Symbol, „Zum Home-Bildschirm“. <b>Android:</b> In Chrome Menü (drei Punkte), „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. Danach startet das Cockpit ohne Browserleiste. Deine Daten bleiben dabei im selben Browser.</p></div>`}
-${REPO?`<div class="box"><h3>Kurse beim Öffnen holen</h3>${ghTok()?`<p style="margin:0"><b>Aktiv auf diesem Gerät.</b> Sind die Kurse älter als 30 Minuten, startet das Cockpit beim Öffnen die Aktualisierung auf GitHub. Nach 2 bis 3 Minuten sind sie da. „Kurse laden“ oben startet sie sofort.</p>
+${REPO&&!DEMO?`<div class="box"><h3>Kurse beim Öffnen holen</h3>${ghTok()?`<p style="margin:0"><b>Aktiv auf diesem Gerät.</b> Sind die Kurse älter als 30 Minuten, startet das Cockpit beim Öffnen die Aktualisierung auf GitHub. Nach 2 bis 3 Minuten sind sie da. „Kurse laden“ oben startet sie sofort.</p>
 <div class="tools"><button class="btn sm pri" data-act="gh-now">Jetzt Kurse holen</button><button class="btn sm ghost" data-act="gh-del">Schlüssel entfernen</button></div>`:`<p style="margin:0">GitHub aktualisiert die Kurse nach Zeitplan nur unzuverlässig. Mit einem Schlüssel stößt das Cockpit die Aktualisierung selbst an, sobald du es öffnest. Der Schlüssel darf nur das, bleibt auf diesem Gerät und kommt nicht in die Sicherungsdatei.</p>
 <ol style="margin:0;padding-left:20px;display:grid;gap:4px"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a> (Fine-grained token).</li><li>Name: Depot-Cockpit. Expiration: 1 Jahr.</li><li>Repository access: „Only select repositories“, dann <b>${esc(REPO.split('/')[1])}</b>.</li><li>Permissions, Repositories: „Actions“ auf <b>Read and write</b>.</li><li>„Generate token“, Schlüssel kopieren und hier einfügen.</li></ol>
 <div class="grid2"><label>GitHub-Schlüssel<input id="ghtok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label><div style="align-self:end"><button class="btn pri" data-act="gh-save">Speichern und testen</button></div></div>`}
@@ -642,7 +643,7 @@ let lastView='';
 function render(force){const ae=document.activeElement;if(!force&&ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='radio'){pend=true;return}pend=false;
   const v=curView(),keep=v===lastView?[...view.querySelectorAll('.chips')].map(c=>c.scrollLeft):[];view.innerHTML=VIEWS[v]();lastView=v;
   view.querySelectorAll('.chips').forEach((c,i)=>{if(keep[i])c.scrollLeft=keep[i];const on=c.querySelector('[aria-pressed=true]');if(on&&c.scrollWidth>c.clientWidth){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft||r>c.scrollLeft+c.clientWidth)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));renderBanner()}
-function renderBanner(){$('#banner').innerHTML=sample?`<div class="banner"><div class="in"><span><b>Beispieldaten.</b> Nichts davon ist gespeichert oder dein echter Bestand.</span><button class="btn sm" data-act="own">Mit eigenen Daten starten</button></div></div>`:''}
+function renderBanner(){$('#banner').innerHTML=DEMO?`<div class="banner"><div class="in"><span><b>Demo mit Beispieldaten.</b> Du kannst alles ausprobieren, gespeichert wird nichts. Eigene Daten auf diesem Gerät bleiben unberührt.</span><a class="btn sm" href="${esc(location.pathname)}">Eigenes Cockpit öffnen</a></div></div>`:sample?`<div class="banner"><div class="in"><span><b>Beispieldaten.</b> Nichts davon ist gespeichert oder dein echter Bestand.</span><button class="btn sm" data-act="own">Mit eigenen Daten starten</button></div></div>`:''}
 view.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!view.contains(document.activeElement))render()},0));
 addEventListener('hashchange',()=>{render(true);scrollTo(0,0)});
 
