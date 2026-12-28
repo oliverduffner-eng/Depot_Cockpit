@@ -60,6 +60,12 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 - Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant.
 - Wochenpunkte werden durch echte Tagesstände ersetzt (±3 Tage). Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
 
+## Neue Version
+
+Der Workflow ersetzt `__APPV__` in `index.html` durch den SHA1 der Datei und schreibt `site/version.json`. Das Cockpit prüft beim Öffnen,
+beim Zurückkehren und alle 5 Min. (`checkUpdate()`) und zeigt bei Abweichung die Leiste „Neue Version … Jetzt laden“
+(lädt `index.html` mit `cache:'reload'` und dann neu). Wichtig für die Home-Bildschirm-App auf dem iPhone (kein Neu-laden-Knopf).
+
 ## Kurse beim Öffnen anstoßen
 
 GitHub-Zeitpläne laufen unzuverlässig (teils 2 Läufe am Tag). Deshalb kann das Cockpit den Workflow selbst starten:

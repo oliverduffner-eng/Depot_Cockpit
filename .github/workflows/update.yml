@@ -54,6 +54,13 @@ jobs:
             git push || echo "Push nicht möglich – Stand wird trotzdem veröffentlicht."
           fi
 
+      - name: Versionskennung eintragen (Cockpit meldet dann „Neue Version“)
+        run: |
+          V=$(sha1sum site/index.html | cut -c1-10)
+          sed -i "s/__APPV__/$V/" site/index.html
+          printf '{"v":"%s"}\n' "$V" > site/version.json
+          echo "Version $V"
+
       - name: Seite verpacken
         uses: actions/upload-pages-artifact@v3
         with:

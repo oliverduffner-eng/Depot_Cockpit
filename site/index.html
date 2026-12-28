@@ -175,6 +175,7 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding
 .cmp td small{white-space:nowrap}
 tr[data-act]{cursor:pointer}tr[data-act]:hover td,tr.on td{background:var(--card)}tr.on td:first-child{box-shadow:inset 3px 0 0 var(--A)}
 .how{margin:0 0 10px;padding-left:20px;display:grid;gap:6px}
+.updbar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;background:var(--field);color:var(--fink);padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 10px 30px rgb(0 0 0/.3);width:max-content;max-width:calc(100% - 24px);font-size:15px}
 .more{color:inherit;font-weight:600;text-decoration:none;border-bottom:2px solid var(--A);align-self:flex-start}
 </style>
 
@@ -271,6 +272,11 @@ async function loadMD(manual){try{const r=await fetch('data/market.json?t='+Date
   catch(e){mdErr='Kursdatei nicht erreichbar.'}
   render();if(manual)toast(mdErr||(MD.updated?'Kurse vom '+tDE(MD.updated):'Noch keine Kurse – der erste Lauf auf GitHub steht aus.'))}
 /* ---------- Kurse beim Öffnen anstoßen (GitHub, Schlüssel nur auf diesem Gerät) ---------- */
+/* ---------- Neue Version erkennen (GitHub trägt beim Veröffentlichen eine Kennung ein) ---------- */
+const APPV='__APPV__';
+async function checkUpdate(){if(APPV.startsWith('__'))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.v&&j.v!==APPV)showUpd()}catch(e){}}
+function showUpd(){if(document.getElementById('upd'))return;const b=document.createElement('div');b.id='upd';b.className='updbar';b.setAttribute('role','status');b.innerHTML='<span>Neue Version des Cockpits ist da.</span><button type="button" class="btn sm pri" data-act="app-upd">Jetzt laden</button>';document.body.appendChild(b)}
+async function appUpdate(){const b=document.querySelector('#upd button');if(b){b.disabled=true;b.textContent='Lädt …'}try{await fetch(location.pathname+location.search,{cache:'reload'});await fetch('version.json',{cache:'reload'})}catch(e){}location.reload()}
 const GHK='dc_gh',GHT='dc_ghT';let ghBusy=false;
 const ghTok=()=>{try{return localStorage.getItem(GHK)||''}catch(e){return ''}};
 const mdAge=()=>MD.updated?(Date.now()-Date.parse(MD.updated))/6e4:Infinity;
@@ -826,6 +832,7 @@ document.addEventListener('click',async e=>{{const vg=e.target.closest?.('[data-
   const act=a.dataset.act,id=a.dataset.id;
   if(act==='own'){ensureOwn();if(!S.depots.length)depForm()}
   else if(act==='reload')reloadClick();
+  else if(act==='app-upd')appUpdate();
   else if(act==='mimp-apply'){ensureOwn();applyMetals(document.querySelector('input[name=mimpmode]:checked')?.value||'merge')}
   else if(act==='mimp-cancel'){mimp=null;render(true)}
   else if(act==='mcsv'){const rows=[['Metall','Bezeichnung','Gramm je Stück','Anzahl','Kaufpreis gesamt EUR','Kaufdatum']].concat((S.metals.length&&!sample?S.metals:[{metal:'gold',name:'Krügerrand 1 oz',g:31.1035,n:1,cost:null,d:today()}]).map(m=>[m.metal==='gold'?'Gold':'Silber',m.name,numIn(m.g),String(m.n),ok(m.cost)?numIn(m.cost):'',m.d?dDE(m.d):'']));
@@ -878,9 +885,9 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]
   else if(k==='fx'){mutate(()=>{for(const c of ['USD','CHF','GBP','CAD','DKK']){const v=num(fd.get(c));if(ok(v)&&v>0)S.set.man[c]=1/v;else delete S.set.man[c]}},'Wechselkurse gespeichert')}});
 
 render(true);
-loadMD().then(autoGh);
-setInterval(()=>{if(document.visibilityState==='visible'&&!ghBusy)loadMD()},5*60*1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!ghBusy)loadMD().then(autoGh)});
+loadMD().then(autoGh);checkUpdate();
+setInterval(()=>{if(document.visibilityState==='visible'){checkUpdate();if(!ghBusy)loadMD()}},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkUpdate();if(!ghBusy)loadMD().then(autoGh)}});
 }
 </script>
 </body>
