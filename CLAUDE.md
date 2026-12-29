@@ -55,7 +55,7 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 - `.github/workflows/takt.yml` – Taktgeber, weil GitHub die meisten geplanten Läufe auslässt (gemessen 1 bis 4 am Tag statt 32). Jeder Lauf von `update.yml` startet am Ende
   `takt.yml`; das wartet die Zeit aus der Umgebung `takt` (Settings → Environments → Wait timer, 25 Minuten, nur vom Besitzer einstellbar) und startet den nächsten Abruf:
   werktags 8–23 Uhr jeden Takt, sonst alle 3 Stunden. Ohne Wartezeit hält der Takt an (Schutz vor Endlosschleife). Test: `gh workflow run takt.yml -f test=true`.
-  Stand 29.12.2026: Start und Schutz geprüft, Wartezeit noch nicht eingestellt.
+  Stand 29.12.2026: Wartezeit 25 Minuten eingestellt, ganzer Umlauf geprüft. Achtung beim Testen: Jeder Push startet einen Abruf und damit den Timer neu.
 
 ## Design
 
