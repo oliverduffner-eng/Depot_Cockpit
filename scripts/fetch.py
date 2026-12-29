@@ -340,6 +340,9 @@ def main() -> int:
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if payload.get("eu"):
+        rate = {"EUR": 1.0, **fx, "GBX": (fx.get("GBP") or 0) / 100}
+        eu.compare(payload["isin"], {t: m["px"] * rate[m["cur"]] for t, m in q.items() if m.get("px") and rate.get(m["cur"])})
 
     # Wochenverlauf (6 Jahre) für den Reiter „Verlauf“, inkl. verkaufter Wertpapiere aus isin-map.txt
     hmap = read_map()

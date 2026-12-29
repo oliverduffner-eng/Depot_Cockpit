@@ -31,6 +31,15 @@ DE = {"XETR", "TGAT", "XHAM", "LSSI", "XMUN", "XFRA", "XSTU", "XDUS", "XHAN", "X
 MAX_AGE = 10  # Tage
 
 
+def say(kind: str, text: str) -> None:
+    """Meldung, die auf GitHub oben am Lauf steht (dort ohne Durchsuchen des Protokolls lesbar)."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print(f"::{kind} title=Kurse nach ISIN::{text}")
+    else:
+        print(text, file=sys.stderr if kind == "warning" else sys.stdout)
+
+
 def certificate(isin: str, mics: set[str]) -> bool:
     """Zertifikate und Hebelprodukte (DE000 + Buchstabe) weglassen, Aktien wie BASF (auf Xetra) behalten."""
     return isin.startswith("DE000") and isin[5].isalpha() and isin[5] != "A" and not mics & {"XETR", "TGAT"}
@@ -127,7 +136,7 @@ def reuse(folder: Path = OUT) -> dict:
                 (folder / f"{cc}.json").write_bytes(r.read())
         return {k: old[k] for k in ("eu", "euT", "euN") if k in old}
     except Exception as e:  # noqa: BLE001
-        print(f"Auch kein alter Stand: {e}", file=sys.stderr)
+        say("warning", f"Auch kein alter Stand: {e}")
         return {}
 
 
@@ -135,7 +144,7 @@ def prices(now: float | None = None) -> dict:
     """Felder für market.json: eu = Kennung je Land, euT = jüngster Kurs, euN = Anzahl."""
     key = os.environ.get("SPARCERO_KEY", "").strip()
     if not key:
-        print("Kurse nach ISIN: kein Schlüssel hinterlegt, übersprungen.")
+        say("notice", "Kein Schlüssel hinterlegt, übersprungen.")
         return {}
     now = now or datetime.now(timezone.utc).timestamp()
     try:
@@ -144,12 +153,31 @@ def prices(now: float | None = None) -> dict:
         if n < 1000:
             raise RuntimeError(f"nur {n} Werte")
     except Exception as e:  # noqa: BLE001
-        print(f"Kurse nach ISIN fehlgeschlagen: {e}", file=sys.stderr)
+        say("warning", f"Fehlgeschlagen: {type(e).__name__}: {e}")
         return reuse()
     idx = write(by, now)
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"Kurse nach ISIN: {n} Werte aus {len(idx)} Ländern, jüngster Kurs {t}")
+    say("notice", f"{n} Werte aus {len(idx)} Ländern, jüngster Kurs {t}")
     return {"eu": idx, "euT": t, "euN": n}
+
+
+def compare(isins: dict[str, str], eur: dict[str, float], folder: Path = OUT) -> None:
+    """Abgleich mit den Werten aus isin-map.txt: Was fehlt, was weicht vom bisherigen Kurs ab?"""
+    if not folder.exists():
+        return
+    have: dict[str, list] = {}
+    for f in folder.glob("*.json"):
+        have.update(json.loads(f.read_text(encoding="utf-8")).get("p", {}))
+    want = {i: s for i, s in isins.items() if ISIN.match(i) and not i.startswith("XF")}
+    live = {i: s for i, s in want.items() if s in eur}
+    miss = [f"{i} ({s})" for i, s in live.items() if i not in have]
+    off = []
+    for i, s in live.items():
+        if i in have and abs(have[i][0] / eur[s] - 1) > 0.03:
+            off.append(f"{i} ({s}): {have[i][0]} statt {eur[s]:.4g}, {have[i][1]} Tage alt")
+    say("notice", f"Abgleich: {len(live) - len(miss)} von {len(live)} laufenden Werten gefunden, "
+        f"{sum(i in have for i in want)} von {len(want)} insgesamt.\n"
+        f"Fehlen: {', '.join(miss) or 'keine'}\nMehr als 3 % Abweichung: {'; '.join(off) or 'keine'}")
 
 
 if __name__ == "__main__":
