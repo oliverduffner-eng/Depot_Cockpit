@@ -47,9 +47,11 @@ def say(kind: str, text: str) -> None:
 
 
 def certificate(isin: str, mics: set[str]) -> bool:
-    """Zertifikate und Hebelprodukte (DE000 + Buchstabe) weglassen. Aktien wie BASF, Deka-Fonds und Bundesanleihen (BU) bleiben."""
-    return (isin.startswith("DE000") and isin[5].isalpha() and isin[5] != "A" and isin[5:7] != "BU"
-            and not mics & {"XETR", "TGAT", "XHAM", "XHAN"})
+    """Zertifikate und Hebelprodukte (DE000 + Buchstabe) weglassen: Es sind Zehntausende, und ihr letzter Handelskurs sagt wenig.
+    Es bleiben Aktien wie BASF (Xetra, Tradegate), Fonds von Deka und DWS (Hamburg, Hannover) und Bundesanleihen (BU)."""
+    if not isin.startswith("DE000") or not isin[5].isalpha() or isin[5] == "A" or isin[5:7] == "BU":
+        return False
+    return not (mics & {"XETR", "TGAT"} or (isin[5:7] in ("DK", "DW") and mics & {"XHAM", "XHAN"}))
 
 
 def pick(venues: dict, now: float) -> tuple[float, float] | None:
@@ -92,8 +94,10 @@ def entries(obj):
 HEAD: list[str] = []  # Anfang der Datei, falls das Format nicht passt
 
 
-def build(lines, now: float) -> tuple[dict[str, dict], float]:
+def build(lines, now: float) -> tuple[dict[str, dict], float, set[str]]:
+    """Kurse je Land, Zeitpunkt des jüngsten Kurses und die weggelassenen Zertifikate."""
     out: dict[str, dict] = {}
+    drop: set[str] = set()
     HEAD.clear()
     newest = 0.0
     today = datetime.fromtimestamp(now, timezone.utc).date()
@@ -105,6 +109,7 @@ def build(lines, now: float) -> tuple[dict[str, dict], float]:
             HEAD.append(line[:500])
         for isin, venues in entries(json.loads(line)):
             if certificate(isin, set(venues)):
+                drop.add(isin)
                 continue
             r = pick(venues, now)
             if not r:
@@ -113,7 +118,7 @@ def build(lines, now: float) -> tuple[dict[str, dict], float]:
             newest = max(newest, t)
             age = max(0, (today - datetime.fromtimestamp(t, timezone.utc).date()).days)
             out.setdefault(isin[:2], {})[isin] = [float(f"{p:.6g}"), age]
-    return out, newest
+    return out, newest, drop
 
 
 def save(cc: str, data: dict) -> str:
@@ -158,14 +163,14 @@ def previous() -> tuple[dict, dict[str, dict]]:
         return {}, {}
 
 
-def carry(by: dict[str, dict], old: dict[str, dict], now: float) -> int:
+def carry(by: dict[str, dict], old: dict[str, dict], now: float, drop: set[str]) -> int:
     """Werte ohne neuen Handel behalten ihren letzten Kurs, mit dem Datum von damals."""
     today = datetime.fromtimestamp(now, timezone.utc).date()
     n = 0
     for cc, f in old.items():
         gone = (today - date.fromisoformat(f["d"])).days
         for isin, (px, age) in f["p"].items():
-            if 0 <= gone + age <= KEEP and isin not in by.get(cc, {}):
+            if 0 <= gone + age <= KEEP and isin not in by.get(cc, {}) and isin not in drop:
                 by.setdefault(cc, {})[isin] = [px, gone + age]
                 n += 1
     return n
@@ -180,7 +185,7 @@ def prices(now: float | None = None) -> dict:
     now = now or datetime.now(timezone.utc).timestamp()
     meta, old = previous()
     try:
-        by, newest = build(download(key), now)
+        by, newest, drop = build(download(key), now)
         n = sum(len(v) for v in by.values())
         if n < 1000:
             raise RuntimeError(f"nur {n} Werte. Anfang der Datei:\n" + "\n".join(HEAD))
@@ -189,11 +194,11 @@ def prices(now: float | None = None) -> dict:
         for cc, f in old.items():
             save(cc, f)
         return meta
-    kept = carry(by, old, now)
+    kept = carry(by, old, now, drop)
     idx = write(by, now)
     top = sorted(by, key=lambda cc: -len(by[cc]))[:6]
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs, aus {len(idx)} Ländern. Jüngster Kurs {t}.\n"
+    say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs, aus {len(idx)} Ländern. {len(drop)} Zertifikate weggelassen. Jüngster Kurs {t}.\n"
         f"Größte Dateien: {', '.join(f'{cc} {len(by[cc])}' for cc in top)}")
     return {"eu": idx, "euT": t, "euN": n + kept}
 

@@ -1,5 +1,5 @@
 # Bekannte Aktien, ETFs, Fonds und Anleihen. Nach jedem Kursabruf wird geprüft, ob es für sie einen Kurs nach ISIN gibt
-# (Meldung „Stichprobe“ am Lauf unter Actions). Hat mit keinem Depot zu tun.
+# (Meldung „Stichprobe“ am Lauf unter Actions). Hat mit keinem Depot zu tun. Fehlt ein großer Wert, hat er meist eine neue ISIN bekommen.
 DE000A1EWWW0 Adidas
 NL0000235190 Airbus
 DE0008404005 Allianz
@@ -16,7 +16,7 @@ DE0005810055 Deutsche Börse
 DE0005552004 DHL Group
 DE0005557508 Deutsche Telekom
 DE000ENAG999 E.ON
-DE0005785604 Fresenius
+DE000FRE5EN2 Fresenius
 DE0005785802 Fresenius Medical Care
 DE0006602006 GEA
 DE0008402215 Hannover Rück
@@ -52,7 +52,7 @@ DE000A0D6554 Nordex
 DE000A0DJ6J9 SMA Solar
 DE0005664809 Evotec
 DE0006580806 Mensch und Maschine
-DE0005654933 Einhell
+DE000A40ESU3 Einhell
 DE000A0LR936 Steico
 NL0010273215 ASML
 FR0000121014 LVMH
@@ -62,7 +62,7 @@ FR0000120578 Sanofi
 FR0000131104 BNP Paribas
 DK0062498333 Novo Nordisk
 CH0038863350 Nestlé
-CH0012032048 Roche
+CH1499059983 Roche
 CH0012005267 Novartis
 GB00BP6MXD84 Shell
 GB0002875804 BAT
@@ -102,7 +102,7 @@ US1912161007 Coca-Cola
 US5801351017 McDonald's
 US9311421039 Walmart
 US22160K1051 Costco
-US30231G1022 Exxon
+US1667641005 Chevron
 US7561091049 Realty Income
 US00206R1023 AT&T
 US02209S1033 Altria
