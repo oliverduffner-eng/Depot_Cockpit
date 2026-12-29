@@ -32,6 +32,16 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 
 Format wie bei Yahoo Finance: `GOOGL` (USA), `SAP.DE` (Xetra), `MC.PA` (Paris), `BUR.L` (London), `NESN.SW` (Schweiz).
 
+## Kurse für alle Wertpapiere einschalten (vorbereitet, noch nicht aktiv)
+
+Börsen in der EU müssen ihre Kurse nach 15 Minuten kostenlos veröffentlichen. Der Dienst Sparcero sammelt sie nach ISIN. So kommen sie ins Cockpit:
+
+1. Bei https://sparcero.com ein kostenloses Konto anlegen und den API-Schlüssel kopieren.
+2. Hier im Repo: **Settings → Secrets and variables → Actions → New repository secret**, Name `SPARCERO_KEY`, Schlüssel einfügen.
+3. **Actions → „Kurse aktualisieren“ → „Run workflow“**.
+
+Bedingungen der Quelle: Die Kurse dürfen kostenlos weitergegeben werden, aber nie gegen Geld, und der Hinweis „Data by Sparcero“ muss sichtbar bleiben.
+
 ## Hinweise
 
 - Yahoo-Daten sind inoffiziell und leicht verzögert. Fällt Yahoo aus, versucht das Skript Stooq.

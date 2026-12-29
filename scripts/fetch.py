@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
+import eu
+
 try:
     import yfinance as yf
 except ImportError:  # pragma: no cover - nur lokal ohne Paket
@@ -334,6 +336,7 @@ def main() -> int:
         "q": q,
         "missing": missing,
         "isin": read_map(),
+        **eu.prices(),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

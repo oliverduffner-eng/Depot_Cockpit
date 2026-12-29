@@ -28,6 +28,10 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 - `scripts/fetch.py` – holt Kurse über yfinance (Ersatz: Stooq) und schreibt `site/data/market.json`:
   Kurs, Vortag, 50/200-Tage-Linie, RSI 14, 52-Wochen-Hoch/Tief, 90-Tage-Verlauf, Währung; dazu
   Wechselkurse (EUR je Fremdwährung). Indizes, VIX, Gold (GC=F), Silber (SI=F) immer dabei.
+- `scripts/eu.py` – **vorbereitet, noch nicht mit echten Daten geprüft:** Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro,
+  Quelle Sparcero (sammelt die 15 Minuten verzögerten Pflichtdaten der EU-Börsen). Läuft nur mit GitHub-Secret `SPARCERO_KEY`, sonst passiert nichts.
+  Schreibt `site/data/eu/<Land>.json` und `eu`/`euT`/`euN` in `market.json`. Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]`), Yahoo-Kurse haben
+  bisher Vorrang (`eff()`). Der sichtbare Hinweis „Data by Sparcero“ in der Fußzeile ist Bedingung, ebenso: niemals Geld für die Kurse verlangen.
 - `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
 - `config/isin-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel (`-` = nicht handelbar, Wert 0). Steht in `market.json` als `isin`;
   Positionen ohne eigenes Kürzel nutzen es automatisch (`symOf()`), beim Import wird es übernommen. Dazu Verlauf für verkaufte Wertpapiere.
@@ -57,9 +61,9 @@ Beispieldaten (`sample`), bis er „Eigene Daten“ antippt, etwas einträgt ode
 ## Datenmodell im Browser (`dc_s`)
 
 `{v:2, depots:[{id,name}], acc:[{id,name,bank,kind:'verrechnung'|'giro'|'tagesgeld'|'festgeld'|'sonst',bal,rate,d,depot}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],
-watch:[{id,name,sym,cur,px,pxD,entry,stop,target,fv,note}], metals:[{id,metal,name,g,n,cost}],
+watch:[{id,name,isin,sym,cur,px,pxD,entry,stop,target,fv,note}], metals:[{id,metal,name,g,n,cost}],
 income:[{id,depot,d,name,isin,k:'div'|'zins'|'steuer',brutto,steuer}], other:[{id,name,cat,value,d}],
-snap:[{d,v:{'D:<depotId>',G,S,O},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
+snap:[{d,f:2,v:{'D:<depotId>',G,S,'K:<kontoId>','V:<wertId>','X:K'},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
 set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
 - `px`/`cur` = manueller Kurs; Live-Kurs aus `market.json` hat Vorrang und wird in `cur` umgerechnet (`eff()`).
@@ -71,15 +75,19 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
 ## Verlauf (Reiter „Verlauf“)
 
-- `snap`: ein Tagesstand je Tag, an dem das Cockpit mit Kursen geöffnet bzw. gespeichert wird (`takeSnap()`),
-  Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id` (inkl. verknüpfter Konten), Gold `G`, Silber `S`, freie Konten `A`, weitere Werte netto `O`.
-  `X:K` = Krypto über alle Depots (Teilmenge der Depots, zählt nicht in Gesamt/Depots; `c` = Einstand).
-  Gespeichert wird weiter je Depot und je Metall, gezeigt nur zusammengefasst (`segList()`).
+- `snap`: ein Tagesstand je Tag, an dem das Cockpit mit Kursen geöffnet bzw. gespeichert wird (`takeSnap()`), Format `f:2`.
+  Werte `v` und eingezahlt/Einstand `c` je Baustein: Depot `D:id` (inkl. verknüpfter Konten), Gold `G`, Silber `S`, freies Konto `K:id`, weiterer Wert `V:id`,
+  `X:K` = Krypto über alle Depots (Teilmenge, zählt nicht in Gesamt/Depots). Fehlt einem Baustein ein Kurs, wird er an dem Tag nicht aufgezeichnet.
+  Ältere Tagesstände ohne `f` (bis 29.12.2026) stammen aus der Einrichtung und werden ignoriert, sie enthielten Ausreißer.
+- `buildSeries()`: je Baustein ein Modell (Transaktionen, Kaufdaten oder heutiger Bestand × alter Kurs), das auf die Aufzeichnungen gezogen wird
+  (Faktor und Versatz je Tag, dazwischen fließend). Keine Sprünge zwischen Modell und Aufzeichnung. `cleanRec()`: erste Woche = Einrichten,
+  Ausreißer bis fünf Tage und Testdepots unter zwei Wochen fallen weg. Neue Depots/Konten nach 30 Tagen Betrieb zählen erst ab ihrem ersten Tag.
+  Einen falschen Tag löscht man unter „Daten → Aufgezeichnete Tage“. Gezeigt wird nur zusammengefasst (`segList()`).
 - `tx[depotId]`: aus dem TR-Transaktionsexport. `ev`=[Datum, ISIN, ΔStück, ΔEinstand], `sp`=Splits [Datum, ISIN, Faktor],
   `cf`=[Datum, ΔKonto, ΔEinzahlung] (Einzahlung = CASH-Typen mit INBOUND/OUTBOUND/INPAYMENT/CARD_TRANSACTION …).
   Damit wird der Depotwert pro Woche aus Bestand × Wochenkurs (Splits zurückgerechnet) + Konto bestimmt; Einzahlungen = Netto-Zuflüsse.
 - Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant.
-- Wochenpunkte werden durch echte Tagesstände ersetzt (±3 Tage). Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
+- Wochenpunkte im Abstand bis 3 Tage zu einem Tagesstand entfallen. Einzelne Fehlwochen der Kursquelle glättet `loadHX()`. Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
 
 ## Neue Version
 
@@ -123,8 +131,14 @@ Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `d
 
 ## Offen
 
-- **Vor einer Freigabe für Fremde klären:** Yahoo-Kurse sind nur für den persönlichen Gebrauch gedacht (andere Kursquelle mit Lizenz nötig),
-  Live-Kurse gibt es nur für Kürzel in `symbols.txt`, Impressum und Datenschutzhinweis fehlen.
+- **Vor einer Freigabe für Fremde:**
+  1. `SPARCERO_KEY` anlegen lassen, Format der Sammeldatei `last-prices.jsonl.gz` am ersten echten Lauf prüfen, Abdeckung gegen `isin-map.txt` vergleichen.
+  2. Danach Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
+     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto braucht eine eigene Quelle mit Weitergaberecht, Indizes über ETFs.
+     Rechtsgrundlage: MiFIR Art. 13, ESMA-Frage 1553 (kostenlose Weitergabe verzögerter Kurse darf nicht beschränkt werden). Direkt bei gettex laden geht
+     nicht, deren Bedingungen verbieten die Weitergabe.
+  3. Takt: GitHub startet den Zeitplan nur 2 bis 3 Mal am Tag. Ein externer Wecker sollte den Workflow alle 30 Minuten anstoßen.
+  4. Impressum und Datenschutzhinweis.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
 - Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
 - Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).
