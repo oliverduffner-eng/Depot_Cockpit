@@ -24,7 +24,9 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 ## Einmalig einrichten
 
 1. **Settings → Pages → Source: „GitHub Actions“** wählen.
-2. **Actions → „Kurse aktualisieren“ → „Run workflow“** einmal starten (danach läuft es automatisch).
+2. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.
+   (Die Umgebung „takt“ entsteht beim ersten Lauf von selbst.)
+3. **Actions → „Kurse aktualisieren“ → „Run workflow“** einmal starten (danach läuft es automatisch).
 
 ## Neues Kürzel hinzufügen
 

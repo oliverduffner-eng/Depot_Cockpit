@@ -41,6 +41,11 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 - `.github/workflows/update.yml` – werktags ca. alle 30 Min. (Minute 7 und 37, 6–21 Uhr UTC; GitHub verzögert oder lässt Läufe aus) und bei jedem Push: Kurse holen, einmal
   täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
 
+- `.github/workflows/takt.yml` – Taktgeber, weil GitHub die meisten geplanten Läufe auslässt (gemessen 1 bis 4 am Tag statt 32). Jeder Lauf von `update.yml` startet am Ende
+  `takt.yml`; das wartet die Zeit aus der Umgebung `takt` (Settings → Environments → Wait timer, 25 Minuten, nur vom Besitzer einstellbar) und startet den nächsten Abruf:
+  werktags 8–23 Uhr jeden Takt, sonst alle 3 Stunden. Ohne Wartezeit hält der Takt an (Schutz vor Endlosschleife). Test: `gh workflow run takt.yml -f test=true`.
+  Stand 29.12.2026: Start und Schutz geprüft, Wartezeit noch nicht eingestellt.
+
 ## Design
 
 Fest: „Lime hell“ – Anthrazit #383D46 (dunkle Felder, Text), Blaugrau #A3A8BA/#EDEFF3 (Hintergrund), Neonlime #D2FF19 als Akzent
@@ -134,10 +139,10 @@ Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `d
 - **Vor einer Freigabe für Fremde:**
   1. `SPARCERO_KEY` anlegen lassen, Format der Sammeldatei `last-prices.jsonl.gz` am ersten echten Lauf prüfen, Abdeckung gegen `isin-map.txt` vergleichen.
   2. Danach Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
-     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto braucht eine eigene Quelle mit Weitergaberecht, Indizes über ETFs.
+     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto über CoinGecko (Demo-Schlüssel, nur nicht kommerziell, Hinweis „Data provided by CoinGecko“ mit Link), Indizes über ETFs.
      Rechtsgrundlage: MiFIR Art. 13, ESMA-Frage 1553 (kostenlose Weitergabe verzögerter Kurse darf nicht beschränkt werden). Direkt bei gettex laden geht
      nicht, deren Bedingungen verbieten die Weitergabe.
-  3. Takt: GitHub startet den Zeitplan nur 2 bis 3 Mal am Tag. Ein externer Wecker sollte den Workflow alle 30 Minuten anstoßen.
+  3. Takt: Wartezeit in der Umgebung `takt` einstellen lassen und einen ganzen Umlauf prüfen (siehe `takt.yml`).
   4. Impressum und Datenschutzhinweis.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
 - Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
