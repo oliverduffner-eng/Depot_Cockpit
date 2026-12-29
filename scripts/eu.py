@@ -8,6 +8,8 @@ niemand dafür bezahlt; der Hinweis „Data by Sparcero“ muss sichtbar sein (s
 Läuft nur, wenn der Schlüssel als GitHub-Secret SPARCERO_KEY hinterlegt ist. Ohne Schlüssel passiert nichts.
 Ergebnis: site/data/eu/<Land>.json = {"d": "2026-12-29", "p": {"US0231351067": [256.4, 0]}}
           (Kurs in EUR, Alter in Tagen vor d). Das Cockpit lädt nur die Länder, die es braucht.
+Die Quelle enthält nur die letzten Handelstage. Wird ein Wert länger nicht gehandelt, bleibt sein letzter Kurs
+aus dem vorigen Stand bis zu KEEP Tage stehen. Anleihen stehen in Prozent vom Nennwert, das rechnet das Cockpit um.
 """
 from __future__ import annotations
 
@@ -18,18 +20,21 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-BASE = "https://mifid.sparcero.com/api/1.0"
-URL = BASE + "/files/last-prices.jsonl.gz"
-OUT = Path(__file__).resolve().parents[1] / "site" / "data" / "eu"
+URL = "https://mifid.sparcero.com/api/1.0/files/last-prices.jsonl.gz"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "site" / "data" / "eu"
 ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 # Deutsche Handelsplätze: Xetra, Tradegate, Hamburg (mit LS Exchange), Lang & Schwarz, gettex/München,
 # Frankfurt, Stuttgart, Düsseldorf, Hannover, Berlin
 DE = {"XETR", "TGAT", "XHAM", "LSSI", "XMUN", "XFRA", "XSTU", "XDUS", "XHAN", "XBER"}
-MAX_AGE = 10  # Tage
+MAX_AGE = 10  # Tage, so alt darf ein Kurs in der Quelle höchstens sein
+KEEP = 30  # Tage, so lange bleibt der letzte Kurs ohne neuen Handel stehen
 
 
 def say(kind: str, text: str) -> None:
@@ -110,15 +115,17 @@ def build(lines, now: float) -> tuple[dict[str, dict], float]:
     return out, newest
 
 
-def write(by: dict[str, dict], now: float, folder: Path = OUT) -> dict[str, str]:
-    folder.mkdir(parents=True, exist_ok=True)
+def save(cc: str, data: dict) -> str:
+    """Länderdatei schreiben, Rückgabe: Kennung des Inhalts."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(data, separators=(",", ":"))
+    (OUT / f"{cc}.json").write_text(raw, encoding="utf-8")
+    return hashlib.sha1(raw.encode()).hexdigest()[:8]
+
+
+def write(by: dict[str, dict], now: float) -> dict[str, str]:
     day = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
-    idx = {}
-    for cc, p in sorted(by.items()):
-        raw = json.dumps({"d": day, "p": dict(sorted(p.items()))}, separators=(",", ":"))
-        (folder / f"{cc}.json").write_text(raw, encoding="utf-8")
-        idx[cc] = hashlib.sha1(raw.encode()).hexdigest()[:8]
-    return idx
+    return {cc: save(cc, {"d": day, "p": dict(sorted(p.items()))}) for cc, p in sorted(by.items())}
 
 
 def download(key: str, url: str = URL) -> io.TextIOBase:
@@ -129,34 +136,38 @@ def download(key: str, url: str = URL) -> io.TextIOBase:
     return io.StringIO(raw.decode("utf-8"))
 
 
-def german(key: str) -> list[dict]:
-    """Deutsche Handelsplätze laut Dienst; ohne Antwort bleibt die feste Liste."""
-    try:
-        req = urllib.request.Request(BASE + "/cgi/exchange-list/", headers={"Authorization": f"Bearer {key}", "User-Agent": "Depot-Cockpit"})
-        x = [e for e in json.load(urllib.request.urlopen(req, timeout=30)) if e.get("countryCode") == "DE"]  # noqa: S310
-        DE.update(e["operatingVenueMic"] for e in x)
-        return x
-    except Exception as e:  # noqa: BLE001
-        say("warning", f"Börsenliste nicht erreichbar: {type(e).__name__}: {e}")
-        return []
-
-
-def reuse(folder: Path = OUT) -> dict:
-    """Bei einem Ausfall den zuletzt veröffentlichten Stand behalten."""
+def previous() -> tuple[dict, dict[str, dict]]:
+    """Zuletzt veröffentlichter Stand: die Felder aus market.json und die Länderdateien."""
     base = os.environ.get("PAGES_URL", "").rstrip("/")
     if not base:
-        return {}
+        return {}, {}
+
+    def get(name: str):
+        with urllib.request.urlopen(f"{base}/data/{name}?t={int(time.time())}", timeout=20) as r:  # noqa: S310
+            return json.load(r)
+
     try:
-        with urllib.request.urlopen(base + "/data/market.json", timeout=20) as r:  # noqa: S310
-            old = json.load(r)
-        folder.mkdir(parents=True, exist_ok=True)
-        for cc in old.get("eu") or {}:
-            with urllib.request.urlopen(f"{base}/data/eu/{cc}.json", timeout=20) as r:  # noqa: S310
-                (folder / f"{cc}.json").write_bytes(r.read())
-        return {k: old[k] for k in ("eu", "euT", "euN") if k in old}
+        old = get("market.json")
+        cc = list(old.get("eu") or {})
+        with ThreadPoolExecutor(8) as ex:
+            files = dict(zip(cc, ex.map(lambda c: get(f"eu/{c}.json"), cc)))
+        return {k: old[k] for k in ("eu", "euT", "euN") if k in old}, files
     except Exception as e:  # noqa: BLE001
-        say("warning", f"Auch kein alter Stand: {e}")
-        return {}
+        say("warning", f"Voriger Stand nicht lesbar: {type(e).__name__}: {e}")
+        return {}, {}
+
+
+def carry(by: dict[str, dict], old: dict[str, dict], now: float) -> int:
+    """Werte ohne neuen Handel behalten ihren letzten Kurs, mit dem Datum von damals."""
+    today = datetime.fromtimestamp(now, timezone.utc).date()
+    n = 0
+    for cc, f in old.items():
+        gone = (today - date.fromisoformat(f["d"])).days
+        for isin, (px, age) in f["p"].items():
+            if 0 <= gone + age <= KEEP and isin not in by.get(cc, {}):
+                by.setdefault(cc, {})[isin] = [px, gone + age]
+                n += 1
+    return n
 
 
 def prices(now: float | None = None) -> dict:
@@ -166,42 +177,43 @@ def prices(now: float | None = None) -> dict:
         say("notice", "Kein Schlüssel hinterlegt, übersprungen.")
         return {}
     now = now or datetime.now(timezone.utc).timestamp()
-    x = german(key)
-    if x:
-        say("notice", "Deutsche Handelsplätze: " + ", ".join(f"{e['operatingVenueMic']} {e.get('exchangeName')} (ab {e.get('historyFrom')})" for e in x))
+    meta, old = previous()
     try:
         by, newest = build(download(key), now)
         n = sum(len(v) for v in by.values())
         if n < 1000:
             raise RuntimeError(f"nur {n} Werte. Anfang der Datei:\n" + "\n".join(HEAD))
     except Exception as e:  # noqa: BLE001
-        say("warning", f"Fehlgeschlagen: {type(e).__name__}: {e}")
-        return reuse()
+        say("warning", f"Fehlgeschlagen, es gilt der vorige Stand: {type(e).__name__}: {e}")
+        for cc, f in old.items():
+            save(cc, f)
+        return meta
+    kept = carry(by, old, now)
     idx = write(by, now)
-    size = {cc: (OUT / f"{cc}.json").stat().st_size for cc in idx if (OUT / f"{cc}.json").exists()}
-    say("notice", "Größte Länder: " + ", ".join(f"{cc} {len(by[cc])} ({size[cc] // 1024} KB)" for cc in sorted(size, key=size.get, reverse=True)[:12]))
+    top = sorted(by, key=lambda cc: -len(by[cc]))[:6]
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    say("notice", f"{n} Werte aus {len(idx)} Ländern, jüngster Kurs {t}")
-    return {"eu": idx, "euT": t, "euN": n}
+    say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs, aus {len(idx)} Ländern. Jüngster Kurs {t}.\n"
+        f"Größte Dateien: {', '.join(f'{cc} {len(by[cc])}' for cc in top)}")
+    return {"eu": idx, "euT": t, "euN": n + kept}
 
 
-def compare(isins: dict[str, str], eur: dict[str, float], folder: Path = OUT) -> None:
-    """Abgleich mit den Werten aus isin-map.txt: Was fehlt, was weicht vom bisherigen Kurs ab?"""
-    if not folder.exists():
-        return
+def compare(isins: dict[str, str], eur: dict[str, float]) -> None:
+    """Kontrolle nach jedem Lauf: Werte aus isin-map.txt gegen den bisherigen Kurs, dazu eine Stichprobe bekannter Werte."""
     have: dict[str, list] = {}
-    for f in folder.glob("*.json"):
-        have.update(json.loads(f.read_text(encoding="utf-8")).get("p", {}))
-    want = {i: s for i, s in isins.items() if ISIN.match(i) and not i.startswith("XF")}
-    live = {i: s for i, s in want.items() if s in eur}
-    miss = [f"{i} ({s})" for i, s in live.items() if i not in have]
-    off = []
-    for i, s in live.items():
-        if i in have and abs(have[i][0] / eur[s] - 1) > 0.03:
-            off.append(f"{i} ({s}): {have[i][0]} statt {eur[s]:.4g}, {have[i][1]} Tage alt")
-    say("notice", f"Abgleich: {len(live) - len(miss)} von {len(live)} laufenden Werten gefunden, "
-        f"{sum(i in have for i in want)} von {len(want)} insgesamt.\n"
+    for f in OUT.glob("*.json"):
+        have.update(json.loads(f.read_text(encoding="utf-8"))["p"])
+    live = {i: s for i, s in isins.items() if ISIN.match(i) and s in eur}
+    now = {s for i, s in live.items() if i in have}  # nach einem Umtausch führt auch die neue ISIN zum Kürzel
+    miss = [f"{i} ({s})" for i, s in live.items() if s not in now]
+    off = [f"{i} ({s}) {have[i][0]} statt {eur[s]:.4g}, {have[i][1]} Tage alt"
+           for i, s in live.items() if i in have and abs(have[i][0] / eur[s] - 1) > 0.03]
+    say("notice", f"Abgleich: {len(set(live.values())) - len(miss)} von {len(set(live.values()))} laufenden Werten gefunden.\n"
         f"Fehlen: {', '.join(miss) or 'keine'}\nMehr als 3 % Abweichung: {'; '.join(off) or 'keine'}")
+    probe = [x.split(None, 1) for x in (ROOT / "config" / "stichprobe.txt").read_text(encoding="utf-8").splitlines() if ISIN.match(x[:12])]
+    miss = [f"{i} {n}" for i, n in probe if i not in have]
+    say("warning" if len(miss) > len(probe) / 10 else "notice", f"Stichprobe: {len(probe) - len(miss)} von {len(probe)} bekannten Werten gefunden.\n"
+        f"Fehlen: {', '.join(miss) or 'keine'}\nÄlter als 3 Tage: {', '.join(f'{n} ({have[i][1]})' for i, n in probe if i in have and have[i][1] > 3) or 'keine'}")
+    say("notice", "Kurse der Stichprobe in EUR: " + "; ".join(f"{n} {have[i][0]}" for i, n in probe if i in have))
 
 
 if __name__ == "__main__":
