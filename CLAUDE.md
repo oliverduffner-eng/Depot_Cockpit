@@ -15,7 +15,7 @@ Elf Reiter waren überladen. Seitdem gilt:
 - **Verlauf** = Gesamt, Depots, Krypto, Edelmetall. Kein Verlauf je Depot, Gold und Silber nicht getrennt. Monatsauswertung und Rechenweg eingeklappt.
 - Neues erst fragen, ob es in einen bestehenden Reiter passt. Vormerken: Altersvorsorgedepot (ab 1.1.2027) als weitere Art im Bestand.
 
-Stand vor dem Umbau: Git-Tag `vor-umbau-2026-12-29`.
+Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 
 ## Aufbau
 
