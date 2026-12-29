@@ -171,3 +171,6 @@ LU0323578657 Flossbach von Storch Multiple Opportunities
 LU0360863863 ARERO
 DE0001135481 Bund 2,5% 2044
 DE0001102481 Bund 0% 2050
+DE000BU2Z031 Bund 2034
+DE000DK2CDS0 Deka-DividendenStrategie
+DE000DK0ECU8 Deka-GlobalChampions

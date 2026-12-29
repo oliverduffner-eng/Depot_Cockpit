@@ -47,8 +47,9 @@ def say(kind: str, text: str) -> None:
 
 
 def certificate(isin: str, mics: set[str]) -> bool:
-    """Zertifikate und Hebelprodukte (DE000 + Buchstabe) weglassen, Aktien wie BASF (auf Xetra) behalten."""
-    return isin.startswith("DE000") and isin[5].isalpha() and isin[5] != "A" and not mics & {"XETR", "TGAT"}
+    """Zertifikate und Hebelprodukte (DE000 + Buchstabe) weglassen. Aktien wie BASF, Deka-Fonds und Bundesanleihen (BU) bleiben."""
+    return (isin.startswith("DE000") and isin[5].isalpha() and isin[5] != "A" and isin[5:7] != "BU"
+            and not mics & {"XETR", "TGAT", "XHAM", "XHAN"})
 
 
 def pick(venues: dict, now: float) -> tuple[float, float] | None:
