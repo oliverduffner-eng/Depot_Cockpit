@@ -82,14 +82,20 @@ def entries(obj):
             yield k, v
 
 
+HEAD: list[str] = []  # Anfang der Datei, falls das Format nicht passt
+
+
 def build(lines, now: float) -> tuple[dict[str, dict], float]:
     out: dict[str, dict] = {}
+    HEAD.clear()
     newest = 0.0
     today = datetime.fromtimestamp(now, timezone.utc).date()
     for line in lines:
         line = line.strip()
         if not line:
             continue
+        if len(HEAD) < 3:
+            HEAD.append(line[:500])
         for isin, venues in entries(json.loads(line)):
             if certificate(isin, set(venues)):
                 continue
@@ -151,7 +157,7 @@ def prices(now: float | None = None) -> dict:
         by, newest = build(download(key), now)
         n = sum(len(v) for v in by.values())
         if n < 1000:
-            raise RuntimeError(f"nur {n} Werte")
+            raise RuntimeError(f"nur {n} Werte. Anfang der Datei:\n" + "\n".join(HEAD))
     except Exception as e:  # noqa: BLE001
         say("warning", f"Fehlgeschlagen: {type(e).__name__}: {e}")
         return reuse()
