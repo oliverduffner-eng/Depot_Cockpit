@@ -22,7 +22,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-URL = "https://mifid.sparcero.com/api/1.0/files/last-prices.jsonl.gz"
+BASE = "https://mifid.sparcero.com/api/1.0"
+URL = BASE + "/files/last-prices.jsonl.gz"
 OUT = Path(__file__).resolve().parents[1] / "site" / "data" / "eu"
 ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 # Deutsche Handelsplätze: Xetra, Tradegate, Hamburg (mit LS Exchange), Lang & Schwarz, gettex/München,
@@ -70,12 +71,12 @@ def pick(venues: dict, now: float) -> tuple[float, float] | None:
 
 
 def entries(obj):
-    """Eine Zeile bzw. die ganze Datei: {ISIN: {Börse: {Währung: {p, t}}}} oder {"isin": …, Börsen …}."""
+    """Eine Zeile {"ISIN": …, "prices": {Börse: {Währung: {p, t}}}} oder die ganze Datei {ISIN: {Börse: …}}."""
     if not isinstance(obj, dict):
         return
-    if isinstance(obj.get("isin"), str):
-        rest = next((v for k, v in obj.items() if k != "isin" and isinstance(v, dict) and all(len(m) == 4 for m in v)), None)
-        yield obj["isin"], rest or {k: v for k, v in obj.items() if k != "isin"}
+    isin = obj.get("ISIN") or obj.get("isin")
+    if isinstance(isin, str):
+        yield isin, obj.get("prices") or {}
         return
     for k, v in obj.items():
         if ISIN.match(k) and isinstance(v, dict):
@@ -128,6 +129,18 @@ def download(key: str, url: str = URL) -> io.TextIOBase:
     return io.StringIO(raw.decode("utf-8"))
 
 
+def german(key: str) -> list[dict]:
+    """Deutsche Handelsplätze laut Dienst; ohne Antwort bleibt die feste Liste."""
+    try:
+        req = urllib.request.Request(BASE + "/cgi/exchange-list/", headers={"Authorization": f"Bearer {key}", "User-Agent": "Depot-Cockpit"})
+        x = [e for e in json.load(urllib.request.urlopen(req, timeout=30)) if e.get("countryCode") == "DE"]  # noqa: S310
+        DE.update(e["operatingVenueMic"] for e in x)
+        return x
+    except Exception as e:  # noqa: BLE001
+        say("warning", f"Börsenliste nicht erreichbar: {type(e).__name__}: {e}")
+        return []
+
+
 def reuse(folder: Path = OUT) -> dict:
     """Bei einem Ausfall den zuletzt veröffentlichten Stand behalten."""
     base = os.environ.get("PAGES_URL", "").rstrip("/")
@@ -153,6 +166,9 @@ def prices(now: float | None = None) -> dict:
         say("notice", "Kein Schlüssel hinterlegt, übersprungen.")
         return {}
     now = now or datetime.now(timezone.utc).timestamp()
+    x = german(key)
+    if x:
+        say("notice", "Deutsche Handelsplätze: " + ", ".join(f"{e['operatingVenueMic']} {e.get('exchangeName')} (ab {e.get('historyFrom')})" for e in x))
     try:
         by, newest = build(download(key), now)
         n = sum(len(v) for v in by.values())
@@ -162,6 +178,8 @@ def prices(now: float | None = None) -> dict:
         say("warning", f"Fehlgeschlagen: {type(e).__name__}: {e}")
         return reuse()
     idx = write(by, now)
+    size = {cc: (OUT / f"{cc}.json").stat().st_size for cc in idx if (OUT / f"{cc}.json").exists()}
+    say("notice", "Größte Länder: " + ", ".join(f"{cc} {len(by[cc])} ({size[cc] // 1024} KB)" for cc in sorted(size, key=size.get, reverse=True)[:12]))
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     say("notice", f"{n} Werte aus {len(idx)} Ländern, jüngster Kurs {t}")
     return {"eu": idx, "euT": t, "euN": n}
