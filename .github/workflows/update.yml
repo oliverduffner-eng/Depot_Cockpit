@@ -2,7 +2,8 @@ name: Kurse aktualisieren
 
 on:
   schedule:
-    # Werktags alle 30 Minuten von 08:00 bis 22:30 Uhr (MEZ). GitHub startet Zeitpläne oft mit Verzögerung.
+    # Werktags alle 30 Minuten von 08:00 bis 22:30 Uhr (MEZ). GitHub lässt die meisten dieser Läufe aus,
+    # den eigentlichen Takt gibt deshalb takt.yml vor. Dieser Zeitplan bringt ihn nur wieder in Gang, falls er abreißt.
     - cron: "7,37 6-21 * * 1-5"
   workflow_dispatch:
   push:
@@ -77,3 +78,16 @@ jobs:
       - name: Auf GitHub Pages veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Stellt den Timer für den nächsten Abruf, auch wenn dieser Lauf gescheitert ist (siehe takt.yml)
+  takt:
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Timer stellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run takt.yml -R "$GITHUB_REPOSITORY"

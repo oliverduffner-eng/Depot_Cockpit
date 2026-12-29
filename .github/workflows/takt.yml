@@ -1,0 +1,55 @@
+name: Takt
+
+# GitHub hält Zeitpläne nicht ein: Statt alle 30 Minuten lief der Kursabruf nur 1 bis 4 Mal am Tag.
+# Deshalb startet jeder Kursabruf am Ende diesen Timer, und der Timer startet den nächsten Kursabruf.
+# Die Wartezeit steht in der Umgebung „takt“ (Settings → Environments → takt → Wait timer).
+# Während des Wartens läuft keine Maschine. Abschalten: Actions → Takt → „…“ → Disable workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Nach dem Warten sofort Kurse holen, egal wie spät es ist"
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+
+# Es wartet immer nur ein Timer. Ein neuer ersetzt den alten.
+concurrency:
+  group: takt
+  cancel-in-progress: true
+
+jobs:
+  weiter:
+    name: Warten, dann Kurse holen
+    runs-on: ubuntu-latest
+    environment: takt
+    timeout-minutes: 5
+    steps:
+      - name: Nächsten Schritt starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          TEST: ${{ inputs.test }}
+        run: |
+          # Ohne Wartezeit würde sich der Takt ohne Pause selbst starten. Dann lieber anhalten.
+          warten=$(gh api "repos/$R/environments/takt" -q '[.protection_rules[]? | select(.type=="wait_timer") | .wait_timer] | max // 0' || echo 0)
+          if [ "${warten:-0}" -lt 1 ]; then
+            echo "::warning::In der Umgebung „takt“ ist keine Wartezeit eingestellt. Der Takt hält an."
+            exit 0
+          fi
+          letzter=$(gh api "repos/$R/actions/workflows/update.yml/runs?per_page=1" -q '.workflow_runs[0].created_at')
+          alter=$(( ( $(date +%s) - $(date -d "$letzter" +%s) ) / 60 ))
+          tag=$(TZ=Europe/Berlin date +%u); stunde=$(TZ=Europe/Berlin date +%-H)
+          # Werktags 8 bis 23 Uhr bei jedem Takt, sonst alle 3 Stunden (Krypto handelt auch nachts)
+          grenze=180
+          if [ "$tag" -le 5 ] && [ "$stunde" -ge 8 ] && [ "$stunde" -lt 23 ]; then grenze=20; fi
+          if [ "$TEST" = "true" ]; then grenze=0; fi
+          echo "Letzter Kursabruf vor $alter Minuten, neuer Abruf ab $grenze Minuten."
+          if [ "$alter" -ge "$grenze" ]; then
+            gh workflow run update.yml -R "$R"
+          else
+            gh workflow run takt.yml -R "$R"
+          fi
