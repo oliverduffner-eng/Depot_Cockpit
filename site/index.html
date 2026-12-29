@@ -157,7 +157,7 @@ footer{padding:26px 16px 24px;color:var(--mut);font-size:13px;max-width:1080px;m
 </div></header>
 <div id="banner"></div>
 <main id="view"><section class="hero"><div class="field"><p class="lab">Dein <em>Gesamtvermögen</em></p><div class="big">…</div></div></section></main>
-<footer>Kurse von Yahoo Finance<span id="eusrc" hidden> und EU-Börsen (Data by <a href="https://sparcero.com" target="_blank" rel="noopener">Sparcero</a>)</span>, verzögert. Deine Daten bleiben auf diesem Gerät. Keine Anlageberatung.</footer>
+<footer>Kurse von Yahoo Finance<span id="eusrc" hidden> und EU-Börsen (Data by <a href="https://sparcero.com" target="_blank" rel="noopener">Sparcero</a>)</span><span id="cgsrc" hidden>, Krypto: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data provided by CoinGecko</a></span>, verzögert. Deine Daten bleiben auf diesem Gerät. Keine Anlageberatung.</footer>
 
 <div id="info" class="ov" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ititle"><div class="shd"><div><h2 id="ititle"></h2><p id="isub" class="note"></p></div><button type="button" class="ic" data-act="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="ibody"></div></section></div>
 <div id="modal" class="ov" hidden><form class="sheet" id="mform" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate><h2 id="mtitle"></h2><div id="mbody" class="grid2"></div><p class="err" id="merr" role="alert"></p><div class="mact"><button type="button" class="btn ghost dl2" id="mdel">Löschen</button><button type="button" class="btn ghost" id="mcancel">Abbrechen</button><button type="submit" class="btn pri">Speichern</button></div></form></div>
@@ -250,10 +250,13 @@ const isBond=p=>p.type==='anleihe'||((!p.type||p.type==='aktie'||p.type==='sonst
 const bondFx=p=>(p.cur||'EUR')!=='EUR'||/^US/i.test(p.isin||'')||/\b(AD|DK|DL|KD|LS|ND|NK|RB|SF|SK|TN|YN|ZY)-|\b(AUD|CAD|CHF|DKK|GBP|JPY|NOK|PLN|SEK|TRY|USD|ZAR)\b/.test(p.name||'');
 function bondPx(p,q,own){const c=ok(p.cost)&&p.cost>0&&p.qty>0?p.cost/p.qty:null,n=!c||c<=3?1:c<=200?100:1000;
   return own&&(c?q/c>.2&&q/c<5:q<=2)?{px:q,pc:q*100/n}:{px:q*n/100,pc:q}}
+/* Krypto nach Kürzel (BTC, BTC-EUR, SUI20947-USD) oder Name (Bitcoin), Kurs in Euro */
+const coinOf=x=>{const c=MD.coins,s=symOf(x),k=s.split('-')[0],n=(x.name||'').trim();if(!c||(x.type!=='krypto'&&!/^[A-Z0-9]+-(EUR|USD)$/.test(s)))return null;return c[k]||c[k.replace(/\d{4,}$/,'')]||c[n.toUpperCase()]||c[MD.coinN[n.toLowerCase()]]||null};
 const unit=p=>{const e=eff(p);return ok(e.pc)&&Math.abs(e.px*100-e.pc)<1e-6?'Nennwert':'Stück'};
 function eff(x){const q=MD.q[symOf(x)],bond='qty' in x&&isBond(x);
   if(q&&ok(q.px)){const qc=q.cur||guessCur(symOf(x)),xc=x.cur||qc;let f=1;if(qc!==xc){const a=rate(qc),b=rate(xc);f=ok(a)&&ok(b)&&b?a/b:null}
     if(ok(f))return{px:q.px*f,cur:xc,d:q.d,live:true,f};if(ok(rate(qc)))return{px:q.px,cur:qc,d:q.d,live:true,f:null}}
+  const k=coinOf(x);if(k){const r=rate(x.cur),d=MD.coinsT.slice(0,10);return ok(r)?{px:k[0]/r,cur:x.cur||'EUR',d,live:true,f:1/r}:{px:k[0],cur:'EUR',d,live:true,f:null}}
   const u=EU[(x.isin||'').trim().toUpperCase()];
   if(bond){if(u&&ok(u[0])&&!bondFx(x))return{...bondPx(x,u[0]),cur:'EUR',d:u[1],live:true,f:null};
     if(ok(x.px))return{...bondPx(x,x.px,true),cur:x.cur||'EUR',d:x.pxD,live:false,f:null}}
@@ -289,7 +292,8 @@ function ensureOwn(){if(!sample)return;S=blank();sample=false;hist.length=0;save
 
 /* ---------- Kursdatei ---------- */
 async function loadMD(manual){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const j=await r.json();
-  MD={updated:j.updated||null,fx:j.fx||{},q:j.q||{},missing:Array.isArray(j.missing)?j.missing:[],isin:j.isin&&typeof j.isin==='object'?j.isin:{},eu:j.eu&&typeof j.eu==='object'?j.eu:null};mdErr='';save()}
+  MD={updated:j.updated||null,fx:j.fx||{},q:j.q||{},missing:Array.isArray(j.missing)?j.missing:[],isin:j.isin&&typeof j.isin==='object'?j.isin:{},eu:j.eu&&typeof j.eu==='object'?j.eu:null,coins:j.coins&&typeof j.coins==='object'?j.coins:null,coinsT:j.coinsT||''};
+  MD.coinN=Object.fromEntries(Object.entries(MD.coins||{}).map(([k,x])=>[String(x[1]).toLowerCase(),k]).reverse());mdErr='';save()}
   catch(e){mdErr='Kurse sind gerade nicht erreichbar'}
   render();loadEU();if(manual)toast(mdErr||(MD.updated?'Kurse vom '+tDE(MD.updated):'Noch keine Kurse da.'))}
 
@@ -692,7 +696,7 @@ $('#mform').addEventListener('input',e=>{const F=$('#mform'),g=k=>F.querySelecto
 
 const curO=CURS.map(c=>[c,c==='GBX'?'GBX (Pence)':c]);
 const noId=x=>x.type!=='krypto'&&!symOf(x)&&!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test((x.isin||'').trim().toUpperCase());
-const hasPx=o=>{const c='qty' in o&&isBond(o)&&bondFx(o)?'':euCC(o);return !!MD.q[symOf(o)]||deadPos(o)||(c&&(euV[c]!==MD.eu[c]||!!EU[o.isin.trim().toUpperCase()]))};
+const hasPx=o=>{const c='qty' in o&&isBond(o)&&bondFx(o)?'':euCC(o);return !!MD.q[symOf(o)]||deadPos(o)||!!coinOf(o)||(c&&(euV[c]!==MD.eu[c]||!!EU[o.isin.trim().toUpperCase()]))};
 const pxChk=o=>!ok(o.px)&&MD.updated&&!hasPx(o)?['px','Dafür gibt es keinen Live-Kurs. Trag den Kurs von Hand ein oder speichere ohne Kurs.']:null;
 function putIn(list,id,o,msg){mutate(()=>{if(!id)S[list].push({id:uid(),...o});else Object.assign(S[list].find(x=>x.id===id)||{},o)},id?'Gespeichert':msg)}
 const delOf=(list,id,msg)=>id?()=>mutate(()=>{S[list]=S[list].filter(x=>x.id!==id)},msg||'Gelöscht'):null;
@@ -700,7 +704,7 @@ const withPx=(old,o)=>{o.sym=o.sym.toUpperCase();if(!old)o.pxD=ok(o.px)?today():
 let lastDep='';
 function posForm(p){const n=!p;p=p||{depot:depOk(lastDep)?lastDep:S.depots[0]?.id,cur:'EUR',type:'aktie'};
   openForm({title:n?'Position eintragen':'Position ändern',val:p,open:!n&&!ok(val(p)),check:pxChk,fields:[
-   {k:'name',l:'Name',req:1,wide:1},{k:'isin',l:'ISIN',h:'Damit kommt der Kurs automatisch, wenn es ihn gibt.'},{k:'type',l:'Art',t:'sel',o:TYPES},{k:'qty',l:'Stück',n:1,req:1,h:'Bei Anleihen der Nennwert.'},{k:'cost',l:'Kaufpreis gesamt, EUR',n:1},{k:'depot',l:'Depot',t:'sel',o:S.depots.map(d=>[d.id,d.name]),wide:1},
+   {k:'name',l:'Name',req:1,wide:1},{k:'isin',l:'ISIN',h:MD.coins?'Damit kommt der Kurs automatisch. Bei Krypto reicht der Name, zum Beispiel Bitcoin.':'Damit kommt der Kurs automatisch, wenn es ihn gibt.'},{k:'type',l:'Art',t:'sel',o:TYPES},{k:'qty',l:'Stück',n:1,req:1,h:'Bei Anleihen der Nennwert.'},{k:'cost',l:'Kaufpreis gesamt, EUR',n:1},{k:'depot',l:'Depot',t:'sel',o:S.depots.map(d=>[d.id,d.name]),wide:1},
    {k:'px',l:'Kurs von Hand',n:1,more:1,h:'Nur nötig ohne Live-Kurs. Bei Anleihen in Prozent.'},{k:'cur',l:'Währung',t:'sel',o:curO,d:'EUR',more:1,h:'Gilt für Kurs, Stop und Ziel.'},{k:'stop',l:'Stop-Loss',n:1,more:1},{k:'target',l:'Kursziel',n:1,more:1},{k:'sym',l:'Yahoo-Kürzel',ph:'z. B. SAP.DE',more:1,h:'Nur nötig, wenn die ISIN nicht reicht.'}],
    onSave:o=>{o.isin=o.isin.toUpperCase();lastDep=o.depot;putIn('pos',n?'':p.id,withPx(n?null:p,o),'Position eingetragen')},onDel:n?null:delOf('pos',p.id,'Position gelöscht')})}
 const code=o=>{const c=(o.code||'').trim().toUpperCase(),i=/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(c);o.isin=i?c:'';o.sym=i?'':c;return o};
@@ -882,7 +886,7 @@ function render(force){const ae=document.activeElement,inV=ae&&ae!==document.bod
   view.querySelectorAll('.chips').forEach((c,i)=>{if(keep[i])c.scrollLeft=keep[i];const on=c.querySelector('[aria-pressed=true],[aria-current=true]');if(on&&c.scrollWidth>c.clientWidth){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft||r>c.scrollLeft+c.clientWidth)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});
   if(fk&&(fk.a||fk.h))[...view.querySelectorAll('[data-act],a[href]')].find(x=>fk.a?x.dataset.act===fk.a&&x.dataset.id===fk.i:x.getAttribute('href')===fk.h)?.focus({preventScroll:true});
   document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('#eusrc').hidden=!MD.eu;
+  $('#eusrc').hidden=!MD.eu;$('#cgsrc').hidden=!MD.coins;
   $('#banner').innerHTML=DEMO?`<div class="banner"><div class="in"><span><b>Demo.</b> Erfundene Beispieldaten, nichts wird gespeichert.</span><a class="btn sm pri" href="${esc(location.pathname)}">Eigenes Cockpit</a></div></div>`:sample?'<div class="banner"><div class="in"><span><b>Beispieldaten.</b> So sieht das Cockpit mit Inhalt aus.</span><button type="button" class="btn sm pri" data-act="own">Eigene Daten</button></div></div>':''}
 view.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!view.contains(document.activeElement))render()},0));
 view.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)e.target.open?openD.add(k):openD.delete(k)},true);

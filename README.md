@@ -16,7 +16,9 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 
 | Teil | Wo | Was |
 |---|---|---|
-| Kurse und Kennzahlen | `scripts/fetch.py`, läuft per GitHub Action | Holt Kurse von Yahoo Finance, rechnet 200-Tage-Linie, RSI, 52-Wochen-Spanne, VIX, DAX, S&P 500, Gold, Silber und Wechselkurse. Werktags mehrmals am Tag, GitHub hält den Zeitplan nur ungefähr ein. |
+| Kurse und Kennzahlen | `scripts/fetch.py`, läuft per GitHub Action | Holt Kurse von Yahoo Finance, rechnet 200-Tage-Linie, RSI, 52-Wochen-Spanne, VIX, DAX, S&P 500, Gold, Silber und Wechselkurse. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
+| Kurse nach ISIN | `scripts/eu.py` | Rund 66.000 Aktien, ETFs, Fonds und Anleihen in Euro, Quelle Sparcero. |
+| Krypto | `scripts/coins.py` | Die 500 größten Coins in Euro, Quelle CoinGecko. Erst aktiv, wenn der Schlüssel hinterlegt ist. |
 | Kürzel | `config/symbols.txt` | Liste der Aktien/ETFs, für die Kurse geholt werden. Nur Kürzel, keine Beträge. |
 | Dashboard | `site/index.html` | Wird auf GitHub Pages veröffentlicht. Liest `data/market.json`. |
 | Deine Bestände | nur im Browser | Stückzahlen, Einstände, Depots, Edelmetall und Watchlist-Marken liegen im Speicher des Browsers, nicht im Repo. Übertragen auf ein anderes Gerät: unter „Daten“ sichern und dort einspielen. |
@@ -34,15 +36,16 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 
 Format wie bei Yahoo Finance: `GOOGL` (USA), `SAP.DE` (Xetra), `MC.PA` (Paris), `BUR.L` (London), `NESN.SW` (Schweiz).
 
-## Kurse für alle Wertpapiere einschalten (vorbereitet, noch nicht aktiv)
+## Schlüssel der Kursquellen
 
-Börsen in der EU müssen ihre Kurse nach 15 Minuten kostenlos veröffentlichen. Der Dienst Sparcero sammelt sie nach ISIN. So kommen sie ins Cockpit:
+Beide Dienste sind kostenlos. Die Schlüssel liegen als Secret im Repo: **Settings → Secrets and variables → Actions → New repository secret**.
 
-1. Bei https://sparcero.com ein kostenloses Konto anlegen und den API-Schlüssel kopieren.
-2. Hier im Repo: **Settings → Secrets and variables → Actions → New repository secret**, Name `SPARCERO_KEY`, Schlüssel einfügen.
-3. **Actions → „Kurse aktualisieren“ → „Run workflow“**.
+| Quelle | Name des Secrets | Schlüssel anlegen | Bedingungen |
+|---|---|---|---|
+| Sparcero, Wertpapiere nach ISIN | `SPARCERO_KEY` | https://sparcero.com | Nie Geld für die Kurse verlangen, Hinweis „Data by Sparcero“ sichtbar lassen |
+| CoinGecko, Krypto | `COINGECKO_KEY` | https://www.coingecko.com/en/api, Tarif „Demo“ | Nicht kommerziell, Hinweis „Data provided by CoinGecko“ sichtbar lassen |
 
-Bedingungen der Quelle: Die Kurse dürfen kostenlos weitergegeben werden, aber nie gegen Geld, und der Hinweis „Data by Sparcero“ muss sichtbar bleiben.
+Ob alles ankommt, steht nach jedem Lauf unter **Actions → „Kurse aktualisieren“ → Lauf öffnen → Annotations**.
 
 ## Hinweise
 

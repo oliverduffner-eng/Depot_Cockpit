@@ -28,10 +28,21 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 - `scripts/fetch.py` – holt Kurse über yfinance (Ersatz: Stooq) und schreibt `site/data/market.json`:
   Kurs, Vortag, 50/200-Tage-Linie, RSI 14, 52-Wochen-Hoch/Tief, 90-Tage-Verlauf, Währung; dazu
   Wechselkurse (EUR je Fremdwährung). Indizes, VIX, Gold (GC=F), Silber (SI=F) immer dabei.
-- `scripts/eu.py` – **vorbereitet, noch nicht mit echten Daten geprüft:** Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro,
-  Quelle Sparcero (sammelt die 15 Minuten verzögerten Pflichtdaten der EU-Börsen). Läuft nur mit GitHub-Secret `SPARCERO_KEY`, sonst passiert nichts.
+- `scripts/eu.py` – Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro, Quelle Sparcero (sammelt die 15 Minuten verzögerten
+  Pflichtdaten der EU-Börsen). Läuft seit 29.12.2026, Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 66.000 Werte aus 77 Ländern.
+  Zeilenformat der Sammeldatei: `{"ISIN":…,"prices":{Börse:{Währung:{p,t}}}}`, nur die letzten Handelstage. Ohne neuen Handel bleibt der letzte Kurs aus dem
+  vorigen Stand bis zu 30 Tage stehen (`carry()`), bei Ausfall der ganze vorige Stand. Nur Börsen für Privatanleger (`DE`), kein Blockhandel (XIGG), keine Eurex.
   Schreibt `site/data/eu/<Land>.json` und `eu`/`euT`/`euN` in `market.json`. Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]`), Yahoo-Kurse haben
   bisher Vorrang (`eff()`). Der sichtbare Hinweis „Data by Sparcero“ in der Fußzeile ist Bedingung, ebenso: niemals Geld für die Kurse verlangen.
+  Kontrolle: Meldungen am Lauf (`say()`), Abgleich mit `isin-map.txt` und Stichprobe `config/stichprobe.txt` (`compare()`). Lesen ohne Protokoll:
+  `gh api repos/$R/check-runs/<build-Job>/annotations`.
+- **Anleihen** stehen dort in Prozent vom Nennwert. `isBond()` erkennt sie an Art, ISIN oder Name, `bondPx()` rechnet um (Nennwert je Stück 1, 100 oder 1.000 aus dem
+  Kaufpreis). Fremdwährung (`bondFx()`): Es bleibt beim Kurs aus der Datei. `eff().pc` = Kurs in Prozent, Stop und Ziel gelten dann auch in Prozent.
+- **Nur WKN in der Datei:** `wknIsin()` bildet für deutsche Papiere die ISIN (DE000 + WKN + Prüfziffer) und übernimmt sie, wenn es einen Kurs gibt. Für ausländische Papiere
+  gibt es keine freie Zuordnung, dann steht „ISIN fehlt“ unter „Daten“.
+- `scripts/coins.py` – **vorbereitet, noch nicht mit echten Daten geprüft:** die 500 größten Coins in Euro, Quelle CoinGecko, nur mit GitHub-Secret `COINGECKO_KEY`
+  (Tarif Demo, 10.000 Abrufe im Monat, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinOf()`),
+  Yahoo hat bisher Vorrang. Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile, `#cgsrc`).
 - `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
 - `config/isin-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel (`-` = nicht handelbar, Wert 0). Steht in `market.json` als `isin`;
   Positionen ohne eigenes Kürzel nutzen es automatisch (`symOf()`), beim Import wird es übernommen. Dazu Verlauf für verkaufte Wertpapiere.
@@ -137,13 +148,12 @@ Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `d
 ## Offen
 
 - **Vor einer Freigabe für Fremde:**
-  1. `SPARCERO_KEY` anlegen lassen, Format der Sammeldatei `last-prices.jsonl.gz` am ersten echten Lauf prüfen, Abdeckung gegen `isin-map.txt` vergleichen.
+  1. `COINGECKO_KEY` anlegen lassen und den ersten echten Lauf prüfen.
   2. Danach Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
-     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto über CoinGecko (Demo-Schlüssel, nur nicht kommerziell, Hinweis „Data provided by CoinGecko“ mit Link), Indizes über ETFs.
+     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto über CoinGecko, Indizes über ETFs.
      Rechtsgrundlage: MiFIR Art. 13, ESMA-Frage 1553 (kostenlose Weitergabe verzögerter Kurse darf nicht beschränkt werden). Direkt bei gettex laden geht
      nicht, deren Bedingungen verbieten die Weitergabe.
-  3. Takt: Wartezeit in der Umgebung `takt` einstellen lassen und einen ganzen Umlauf prüfen (siehe `takt.yml`).
-  4. Impressum und Datenschutzhinweis.
+  3. Impressum und Datenschutzhinweis.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
 - Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
 - Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).

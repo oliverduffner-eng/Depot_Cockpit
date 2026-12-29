@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import coins
 import eu
 
 try:
@@ -337,6 +338,7 @@ def main() -> int:
         "missing": missing,
         "isin": read_map(),
         **eu.prices(),
+        **coins.coins(),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
