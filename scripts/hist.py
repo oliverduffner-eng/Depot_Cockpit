@@ -20,6 +20,7 @@ import gzip
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -52,6 +53,7 @@ HOME = {**dict.fromkeys(("US", "KY", "BM", "VG", "MH", "PA", "LR", "PR"), "USD")
         "DK": "DKK", "SE": "SEK", "NO": "NOK", "JP": "JPY", "HK": "HKD", "CN": "HKD", "AU": "AUD", "NZ": "NZD", "SG": "SGD", "KR": "KRW", "IN": "INR", "IL": "ILS",
         "ZA": "ZAR", "BR": "BRL", "MX": "MXN", "PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "TR": "TRY", "IS": "ISK"}
 ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
+PRODUCT = re.compile(r"NLEX|NLBNP|CH1[1-9]|FREX|DE000[B-Z]|IT00279")  # Hebelprodukte, in den Meldungen weggelassen
 SPLITS = (2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
 STAT = {"n": 0, "bytes": 0, "left": "", "leftB": ""}
 LOCK = threading.Lock()
@@ -137,16 +139,17 @@ def jumps(c: list) -> list[tuple[int, float]]:
     return out
 
 
-def is_split(vol: dict[int, float], j: int, n: float) -> bool:
-    """Ein Split ändert die gehandelten Stücke im selben Verhältnis und bringt keine Panik. Ein Kurssturz schon.
+def is_split(vol: dict[int, float], j: int, n: float) -> tuple[bool, float, float]:
+    """Ein Split ändert die gehandelten Stücke im selben Verhältnis, der Umsatz in Euro bleibt etwa gleich. Bei einem Kurssturz vervielfacht er sich.
+    Rückgabe: Urteil, Umsatz danach und Umsatz am Tag selbst, jeweils im Verhältnis zu vorher (Split: beides nahe 1).
     Ohne regelmäßigen Handel lässt sich das nicht unterscheiden, dann bleibt der Kurs, wie er ist."""
     before = [vol[i] for i in range(j - 20, j) if vol.get(i)]
     after = [vol[i] for i in range(j + 1, j + 21) if vol.get(i)]
     if len(before) < 12 or len(after) < 3 or len(after) < 0.6 * min(20, max(vol) - j):
-        return False
-    b, a = median(before), median(after)
-    ratio, day = a / b, vol.get(j, a) / a
-    return (ratio > 0.45 * n and day < 6) if n > 1 else (ratio < 2.2 * n and day < 6)
+        return False, 0, 0
+    b = median(before) * n
+    x, y = median(after) / b, vol.get(j, 0) / b
+    return 0.4 < x < 4 and y < 5, x, y
 
 
 def rsi(c: list[float], n: int = 14) -> float | None:
@@ -215,6 +218,7 @@ class Build:
         self.week_end = [i for i, d in enumerate(days) if i + 1 == len(days) or date.fromisoformat(days[i + 1]).isocalendar()[:2] != date.fromisoformat(d).isocalendar()[:2]]
         self.weeks = [(date.fromisoformat(days[i]) - timedelta(days=date.fromisoformat(days[i]).weekday())).isoformat() for i in self.week_end]
         self.splits: list[str] = []
+        self.crashes: list[str] = []
         self.span = {"from": days[0], "to": days[-1]}
 
     def closes(self, batch: list[tuple[str, list[str]]]) -> tuple[dict[str, list], dict[str, str], set[str]]:
@@ -247,10 +251,11 @@ class Build:
             for s in candles([f"{mic}:{isin}"], self.key, "c,v", **{"from": self.days[a], "to": self.days[b]}):
                 for t, _, v in s["candles"]:
                     vol[self.at.get(day_of(t), -1)] = v or 0
-            if is_split(vol, j, n):
+            yes, x, y = is_split(vol, j, n)
+            if yes:
                 c = [v / n if v is not None and i < j else v for i, v in enumerate(c)]
-                with LOCK:
-                    self.splits.append(f"{isin} {self.days[j]} {'1:' + str(round(n)) if n > 1 else str(round(1 / n)) + ':1'}")
+            with LOCK:
+                (self.splits if yes else self.crashes).append(f"{isin} {self.days[j]} {'1:' + str(round(n)) if n > 1 else str(round(1 / n)) + ':1'} ({x:.1f}, {y:.1f})")
         return c
 
     def chain(self, isin: str, c: list) -> list:
@@ -431,7 +436,9 @@ def main(limit: int | None = None) -> int:
     say("notice", f"Tageskurse bis {b.days[-1]}: {n} von {len(todo)} Werten, {len(b.days)} Handelstage, {len(boxes)} Dateien, {size / 1e6:.1f} MB, "
         f"größte {max(p.stat().st_size for p in (DIR / 'h').iterdir()) // 1024} KB. {STAT['n']} Abrufe, {STAT['bytes'] / 1e6:.0f} MB geladen, "
         f"heute noch frei: {STAT['left']} Abrufe, {int(STAT['leftB'] or 0) / 1e6:.0f} MB. Dauer {time.time() - t0:.0f} s. Fehlteile: {fails}")
-    say("notice", f"{len(b.splits)} Splits erkannt: " + ", ".join(sorted(b.splits)[:400]) + f"\nWechselkurse: {', '.join(sorted(b.fx))}")
+    stock = lambda a: ", ".join(x for x in sorted(a) if not PRODUCT.match(x))[:15000]  # noqa: E731
+    say("notice", f"{len(b.splits)} Splits herausgerechnet, davon Aktien, ETFs und Fonds (Umsatz danach und am Tag, Split nahe 1): {stock(b.splits)}")
+    say("notice", f"{len(b.crashes)} ähnliche Kurssprünge ohne Split: {stock(b.crashes)}")
     return 0
 
 
