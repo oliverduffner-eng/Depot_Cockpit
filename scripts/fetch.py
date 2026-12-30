@@ -89,8 +89,8 @@ def imprint() -> None:
     rows = [x.strip() for x in os.environ.get("IMPRESSUM", "").replace("\\n", "\n").splitlines() if x.strip()]
     mail = next((m[0] for x in rows if (m := re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", x))), "")
     rows = [x for x in rows if "@" not in x]
-    if len(rows) < 3 or not mail:
-        say("warning", "Impressum unvollständig: Das Secret IMPRESSUM braucht vier Zeilen (Name, Straße, PLZ und Ort, E-Mail).")
+    if len(rows) < 3:
+        say("warning", "Impressum unvollständig: Das Secret IMPRESSUM braucht mindestens drei Zeilen (Name, Straße, PLZ und Ort). Eine E-Mail-Adresse ist freiwillig.")
     (DATA / "anbieter.json").write_text(json.dumps({"z": rows, "m": mail}, ensure_ascii=False), encoding="utf-8")
 
 

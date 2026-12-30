@@ -28,7 +28,7 @@ Neue Aktien muss niemand anmelden: Mit der ISIN kommt der Kurs von selbst, bei K
 ## Einmalig einrichten
 
 1. **Schlüssel der beiden Kursquellen** anlegen und als Secret hinterlegen (Tabelle unten).
-2. **Impressum:** ein weiteres Secret mit dem Namen `IMPRESSUM` anlegen, vier Zeilen: Name, Straße, PLZ und Ort, E-Mail. Das Cockpit zeigt die Angaben im Impressum, im Projekt stehen sie nicht.
+2. **Impressum:** ein weiteres Secret mit dem Namen `IMPRESSUM` anlegen, eine Angabe je Zeile: Name, Straße, PLZ und Ort, freiwillig eine E-Mail-Adresse. Statt der Wohnadresse geht auch die c/o-Adresse eines Dienstes, der Gerichtspost annimmt. Das Cockpit zeigt die Angaben im Impressum, im Projekt stehen sie nicht.
 3. **Settings → Pages → Source: „GitHub Actions“** wählen.
 4. **Actions → „Tageskurse“ → „Run workflow“** einmal starten. Das dauert etwa zehn Minuten und startet danach den Kursabruf.
 5. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.

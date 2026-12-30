@@ -976,9 +976,10 @@ function metalCsv(){const L=S.metals.length&&!sample?S.metals:[{metal:'gold',nam
 /* Name und Anschrift kommen aus data/anbieter.json, geschrieben aus dem GitHub-Secret IMPRESSUM */
 let ANB=null;
 async function loadAnb(){try{const r=await fetch('data/anbieter.json',{cache:'no-cache'});ANB=r.ok?await r.json():{err:1}}catch(e){ANB={err:1}}if(/^(impressum|datenschutz)$/.test(route()[0]))render()}
-function who(){if(!ANB||ANB.err)loadOnce();const z=Array.isArray(ANB?.z)?ANB.z:[];
+function who(ds){if(!ANB||ANB.err)loadOnce();const z=Array.isArray(ANB?.z)?ANB.z:[];
   if(!ANB)return '<p class="mut">Wird geladen …</p>';if(ANB.err)return '<p class="hint">Die Angaben sind gerade nicht erreichbar. Bitte lade die Seite später noch einmal.</p>';
-  return z.length>2&&ANB.m?`<address>${z.map(esc).join('<br>')}<br>E-Mail: <a href="mailto:${esc(ANB.m)}">${esc(ANB.m)}</a></address>`:'<p class="hint">Hier fehlen noch die Angaben zum Anbieter. Bis sie eingetragen sind, ist das Cockpit nur zum Testen gedacht.</p>'}
+  if(ds&&z.length>2)return `<p>${esc(z[0])}. Anschrift und Kontakt stehen im <a href="#impressum">Impressum</a>.</p>`;
+  return z.length>2?`<address>${z.map(esc).join('<br>')}${ANB.m?`<br>E-Mail: <a href="mailto:${esc(ANB.m)}">${esc(ANB.m)}</a>`:''}</address>`:'<p class="hint">Das Cockpit ist zurzeit nur für Familie und Freunde des Anbieters gedacht. Name und Anschrift stehen hier, sobald es für alle offen ist.</p>'}
 let anbT=0;function loadOnce(){if(Date.now()-anbT<5000)return;anbT=Date.now();loadAnb()}
 const ext=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
 function vImpressum(){return `<section class="sec narrow legal"><div class="sh"><h1>Impressum</h1></div><p class="mut">Angaben nach § 18 Abs. 1 Medienstaatsvertrag</p>${who()}
@@ -987,11 +988,11 @@ function vImpressum(){return `<section class="sec narrow legal"><div class="sh">
 <h2>Quellen</h2><ul class="how"><li>Wertpapiere und Indizes: Data by ${ext('https://sparcero.com','Sparcero')}, Handelsdaten der EU-Börsen, mindestens 15 Minuten verzögert</li><li>Krypto, Gold, Silber und Wechselkurse: ${ext('https://www.coingecko.com/en/api','Data provided by CoinGecko')}, dazu die Referenzkurse der Europäischen Zentralbank</li><li>Schriften Inter und Space Grotesk (SIL Open Font License), PDF-Leser pdf.js (Apache-Lizenz 2.0)</li></ul></section>`}
 function vDatenschutz(){return `<section class="sec narrow legal"><div class="sh"><h1>Datenschutz</h1></div>
 <p><b>Kurz gesagt:</b> Deine Depots, Konten und Beträge bleiben auf deinem Gerät. Der Anbieter kann sie nicht sehen. Es gibt keine Anmeldung, keine Cookies, keine Werbung und keine Auswertung deines Verhaltens.</p>
-<h2>Verantwortlich</h2>${who()}
+<h2>Verantwortlich</h2>${who(1)}
 <h2>Daten auf deinem Gerät</h2><p>Was du einträgst oder hochlädst, speichert dein Browser auf deinem Gerät (localStorage). Dateien liest der Browser selbst aus, sie werden nirgendwohin übertragen. Ohne diesen Speicher kann das Cockpit nicht arbeiten. Er ist deshalb ohne Einwilligung erlaubt (§ 25 Abs. 2 Nr. 2 TDDDG).</p><p>Löschen kannst du alles unter ${'<a href="#daten">„Daten“</a>'}, „Alle Daten löschen“.</p>
 <h2>Aufruf der Seite</h2><p>Die Seite liegt bei GitHub Pages, einem Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. Beim Aufruf überträgt dein Browser technisch nötige Daten, darunter deine IP-Adresse. GitHub speichert sie nach eigenen Angaben aus Sicherheitsgründen. Der Anbieter dieser Seite hat darauf keinen Zugriff.</p><p>Rechtsgrundlage ist das berechtigte Interesse, die Seite sicher und zuverlässig bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO). Für die Übertragung in die USA ist GitHub nach dem EU-US Data Privacy Framework zertifiziert. Mehr dazu, auch zur Speicherdauer, steht in der ${ext('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement','Datenschutzerklärung von GitHub')}.</p><p>Geladen werden nur Kursdateien, die immer viele Wertpapiere enthalten. Welche davon du besitzt, steht nicht in den Abrufen.</p>
 <h2>Links</h2><p>Sparcero, CoinGecko, Google Finance und GitHub sind nur verlinkt. Erst wenn du einen Link antippst, bekommen diese Anbieter Daten von dir, zum Beispiel deine IP-Adresse.</p>
-<h2>E-Mail</h2><p>Schreibst du eine E-Mail, dienen deine Angaben nur der Antwort (Art. 6 Abs. 1 Buchst. f DSGVO). Danach werden sie gelöscht.</p>
+<h2>Kontakt</h2><p>Schreibst du dem Anbieter, dienen deine Angaben nur der Antwort (Art. 6 Abs. 1 Buchst. f DSGVO). Danach werden sie gelöscht.</p>
 <h2>Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit. <b>Einer Verarbeitung, die auf berechtigtem Interesse beruht, kannst du jederzeit widersprechen.</b> Du kannst dich auch bei einer Datenschutzaufsicht beschweren, zum Beispiel beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg.</p>
 <p class="note" style="margin-top:18px">Stand: 30.12.2026</p></section>`}
 /* ---------- Reiter und Anzeige ---------- */

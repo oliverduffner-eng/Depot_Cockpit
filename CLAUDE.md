@@ -98,8 +98,10 @@ Beispieldaten (`sample`), bis er „Eigene Daten“ antippt, etwas einträgt ode
 Weitere Schlüssel im Gerät: `dc_h` (alter Verlauf), `dc_bak` (Tag der letzten Sicherung), `dc_gh`/`dc_ghT` (Betreiber), `dc_saved`. „Alle Daten löschen“ entfernt alles mit `dc_`.
 Safari löscht Daten von Webseiten nach sieben Tagen ohne Nutzung, Apps auf dem Home-Bildschirm nicht. Darum der Hinweis oben im Reiter „Daten“ (`IOS`, `SAF`) und `keepData()`.
 
-**Impressum:** Name, Anschrift und E-Mail stehen nur im GitHub-Secret `IMPRESSUM` (vier Zeilen), nie im Repo. `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie.
-Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Bei neuen Diensten oder Links den Datenschutztext
+**Impressum:** Name, Anschrift und freiwillig eine E-Mail stehen nur im GitHub-Secret `IMPRESSUM` (eine Angabe je Zeile), nie im Repo. `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie im Impressum.
+Im Datenschutztext steht nur der Name mit Link zum Impressum (`who(1)`), weil günstige Adressdienste die Nutzung dort verbieten (z. B. Flexdienst FlexStart).
+Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Der Betreiber will seine Wohnadresse nicht zeigen
+(30.12.2026): entweder nur Familie und Freunde (dann kein Impressum nötig) oder c/o-Adresse eines Dienstes mit Zustellungsvollmacht. Quelle: Leitfaden der Landesmedienanstalten vom 27.11.2026. Bei neuen Diensten oder Links den Datenschutztext
 in `vDatenschutz()` mit anpassen und das Datum „Stand“ ändern.
 
 ## Datenmodell im Browser (`dc_s`)
