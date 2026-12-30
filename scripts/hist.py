@@ -245,17 +245,24 @@ class Build:
         return got, src, pct
 
     def unsplit(self, isin: str, c: list, mic: str) -> list:
+        found = []
         for j, n in jumps(c):
+            if isin[:2] in ("XS", "JE") and 0.3 < n < 3.5:  # gehebelte Produkte halbieren oder verdoppeln sich auch ohne Split
+                continue
             a, b = max(0, j - 25), min(len(self.days) - 1, j + 25)
             vol = {}
             for s in candles([f"{mic}:{isin}"], self.key, "c,v", **{"from": self.days[a], "to": self.days[b]}):
                 for t, _, v in s["candles"]:
                     vol[self.at.get(day_of(t), -1)] = v or 0
-            yes, x, y = is_split(vol, j, n)
-            if yes:
+            found.append((j, n, *is_split(vol, j, n)))
+        up = [n > 1 for _, n, yes, *_ in found if yes]
+        odd = len(up) > 2 or len(set(up)) > 1  # hin und zurück oder mehr als zwei: ein Zockerwert, keine Splits
+        for j, n, yes, x, y in found:
+            if yes and not odd:
                 c = [v / n if v is not None and i < j else v for i, v in enumerate(c)]
-            with LOCK:
-                (self.splits if yes else self.crashes).append(f"{isin} {self.days[j]} {'1:' + str(round(n)) if n > 1 else str(round(1 / n)) + ':1'} ({x:.1f}, {y:.1f})")
+            if x:
+                with LOCK:
+                    (self.splits if yes and not odd else self.crashes).append(f"{isin} {self.days[j]} {'1:' + str(round(n)) if n > 1 else str(round(1 / n)) + ':1'} ({x:.1f}, {y:.1f})")
         return c
 
     def chain(self, isin: str, c: list) -> list:
@@ -438,7 +445,7 @@ def main(limit: int | None = None) -> int:
         f"heute noch frei: {STAT['left']} Abrufe, {int(STAT['leftB'] or 0) / 1e6:.0f} MB. Dauer {time.time() - t0:.0f} s. Fehlteile: {fails}")
     stock = lambda a: ", ".join(x for x in sorted(a) if not PRODUCT.match(x))[:15000]  # noqa: E731
     say("notice", f"{len(b.splits)} Splits herausgerechnet, davon Aktien, ETFs und Fonds (Umsatz danach und am Tag, Split nahe 1): {stock(b.splits)}")
-    say("notice", f"{len(b.crashes)} ähnliche Kurssprünge ohne Split: {stock(b.crashes)}")
+    say("notice", f"{len(b.crashes)} ähnliche Kurssprünge, die kein Split sind: {stock(b.crashes)}")
     return 0
 
 
