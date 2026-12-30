@@ -32,7 +32,7 @@ def fx(c, i):
 
 keys = {i: s for i, s in M["isin"].items() if s != "-" and re.match(r"^[A-Z]{2}[A-Z0-9]{9}\d$", i)}
 keys |= {"C:" + re.sub(r"\d{4,}$", "", s.split("-")[0]): s for s in H["p"] if re.search(r"-(EUR|USD)$", s)}
-keys |= {"XAU": "GC=F", "XAG": "SI=F"}
+keys |= {"XAU": "GC=F", "XAG": "SI=F", "SPX": "^GSPC", "NDX": "^NDX", "DAX": "^GDAXI"}
 pos = {w: i for i, w in enumerate(H["w"])}
 out, none = [], []
 for k, s in keys.items():
@@ -47,7 +47,17 @@ for k, s in keys.items():
     f = (fx(cur, len(H["w"]) - 1) or 1) if q else 1
     d = lambda a, b: f"{(a / b - 1) * 100:+.1f}" if a and b else "–"  # noqa: E731
     out.append(f"{k} {s}: {len(r)} Wochen, Mitte {(median(r) - 1) * 100:+.1f} %, von {(min(r) - 1) * 100:+.1f} bis {(max(r) - 1) * 100:+.1f} %"
-               + (f" | 50T {d(m[0], (q.get('sma50') or 0) * f)} 200T {d(m[1], (q.get('sma200') or 0) * f)} RSI {m[2]} statt {q.get('rsi')}" if q else ""))
+               + (f" | Abstand 200T {(e[1][-1] / m[1] - 1) * 100:+.1f} statt {(q['px'] / q['sma200'] - 1) * 100:+.1f}" if q.get("sma200") and m[1] and e[1] else "") + (f" | 50T {d(m[0], (q.get('sma50') or 0) * f)} 200T {d(m[1], (q.get('sma200') or 0) * f)} RSI {m[2]} statt {q.get('rsi')}" if q else ""))
 for i in range(0, len(out), 45):
     say("notice", f"Vergleich {i // 45 + 1}:\n" + "\n".join(out[i:i + 45]))
+def vol(a):
+    import math
+    a = a[-31:]
+    r = [math.log(y / x) for x, y in zip(a, a[1:])]
+    m = sum(r) / len(r)
+    return math.sqrt(sum((x - m) ** 2 for x in r) / (len(r) - 1) * 252) * 100
+
+
+y = M["q"]["^GSPC"]["spark"]
+say("notice", f"Schwankung S&P 500, 30 Tage: Yahoo {vol(y[:-1]):.1f}, abgesicherter ETF {vol(new('IE00B3ZW0K18')[1]):.1f}, ETF in Dollar {vol(new('SPX')[1]):.1f}, ETF in Euro {vol(new('IE00B5BMR087')[1]):.1f}. VIX {M['q']['^VIX']['px']}")
 say("notice", "Ohne Gegenstück: " + ", ".join(none))

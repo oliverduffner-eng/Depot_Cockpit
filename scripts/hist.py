@@ -5,14 +5,19 @@ Quelle für Wertpapiere ist Sparcero (Tageskurse der EU-Börsen ab September 202
 (ein Jahr zurück, danach schreibt das Skript selbst fort).
 Ergebnis im Ordner verlauf/ (liegt im Zwischenspeicher von GitHub, nicht im Repo):
   h/<Fach>.json  {"US0231351067": [[Wochenschlüsse], [letzte 90 Tage], [50-Tage, 200-Tage, RSI, 52W-Hoch, 52W-Tief]]}
-                 Beide Reihen enden am letzten Tag, kürzere beginnen später. Coins heißen "C:BTC", Gold "XAU", Silber "XAG" (je Unze).
+                 Beide Reihen enden am letzten Tag, kürzere beginnen später. Coins heißen "C:BTC", Gold "XAU", Silber "XAG" (je Unze),
+                 Indizes "SPX", "NDX" (in Dollar) und "DAX", gemessen an ETFs.
   meta.json      Handelstage und Wochen (jeweils Montag) zu den Reihen, Kennung und Anzahl
   isins.json, krypto.json  Gedächtnis für den nächsten Lauf
-Splits werden erkannt und herausgerechnet, einzelne Ausreißer übergangen.
+Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung der Aktie (US-Aktien in Dollar) und stehen umgerechnet
+zum letzten Wechselkurs in Euro. So stimmt der Abstand zur 200-Tage-Linie mit dem überein, was andere Seiten zeigen.
+Splits werden erkannt und herausgerechnet, einzelne Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt.
 """
 from __future__ import annotations
 
+import csv
 import gzip
+import io
 import json
 import os
 import shutil
@@ -22,6 +27,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -43,6 +49,13 @@ CALENDAR = ["IE00B4L5Y983", "DE0007164600", "US67066G1040", "US0378331005", "DE0
 OZ = 31.1034768
 GOLD = "DE000A0S9GB0"  # Xetra-Gold: ein Anteil ist 1 Gramm
 SILVER = "JE00B1VS3333"  # WisdomTree Physical Silver
+INDEX = {"SPX": ("IE00B5BMR087", "USD"), "NDX": ("IE00B53SZB19", "USD"), "DAX": ("DE0005933931", "EUR")}  # iShares Core S&P 500, Nasdaq 100, Core DAX
+# Neue ISIN -> alte ISIN nach Umfirmierung oder Umtausch 1:1. Der alte Verlauf wird vorn angehängt, wenn die Kurse zusammenpassen.
+SUCC = {"CH1499059983": "CH0012032048", "DE000FRE5EN2": "DE0005785604", "US30233Q1085": "US30231G1022", "BMG162371022": "CA11271J1075"}
+HOME = {**dict.fromkeys(("US", "KY", "BM", "VG", "MH", "PA", "LR", "PR"), "USD"), "CA": "CAD", "GB": "GBP", "GG": "GBP", "JE": "GBP", "IM": "GBP", "CH": "CHF", "LI": "CHF",
+        "DK": "DKK", "SE": "SEK", "NO": "NOK", "JP": "JPY", "HK": "HKD", "CN": "HKD", "AU": "AUD", "NZ": "NZD", "SG": "SGD", "KR": "KRW", "IN": "INR", "IL": "ILS",
+        "ZA": "ZAR", "BR": "BRL", "MX": "MXN", "PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "TR": "TRY", "IS": "ISK"}
+ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
 SPLITS = (2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
 STAT = {"n": 0, "bytes": 0, "left": "", "leftB": ""}
 LOCK = threading.Lock()
@@ -134,11 +147,12 @@ def jumps(c: list) -> list[tuple[int, float]]:
 
 
 def is_split(vol: dict[int, float], j: int, n: float) -> bool:
-    """Ein Split ändert die gehandelten Stücke im selben Verhältnis und bringt keine Panik. Ein Kurssturz schon."""
-    before = [vol[i] for i in range(j - 15, j) if vol.get(i)]
-    after = [vol[i] for i in range(j + 1, j + 16) if vol.get(i)]
-    if len(before) < 5 or len(after) < 2:
-        return n >= 3 or n <= 1 / 3
+    """Ein Split ändert die gehandelten Stücke im selben Verhältnis und bringt keine Panik. Ein Kurssturz schon.
+    Ohne regelmäßigen Handel lässt sich das nicht unterscheiden, dann bleibt der Kurs, wie er ist."""
+    before = [vol[i] for i in range(j - 20, j) if vol.get(i)]
+    after = [vol[i] for i in range(j + 1, j + 21) if vol.get(i)]
+    if len(before) < 12 or len(after) < 3 or len(after) < 0.6 * min(20, max(vol) - j):
+        return False
     b, a = median(before), median(after)
     ratio, day = a / b, vol.get(j, a) / a
     return (ratio > 0.45 * n and day < 6) if n > 1 else (ratio < 2.2 * n and day < 6)
@@ -160,8 +174,15 @@ def rsi(c: list[float], n: int = 14) -> float | None:
 g5 = lambda v: float(f"{v:.5g}")  # noqa: E731
 
 
-def entry(c: list, week_end: list[int]) -> list | None:
-    """Aus Tagesschlüssen (None = kein Handel) wird der Eintrag für das Cockpit."""
+def numbers(full: list[float], year: int = 252) -> list:
+    """50- und 200-Tage-Linie, RSI, 52-Wochen-Hoch und -Tief."""
+    r = rsi(full)
+    y = full[-year:]
+    return [sum(full[-50:]) / 50 if len(full) >= 50 else None, sum(full[-200:]) / 200 if len(full) >= 200 else None, r, max(y), min(y)]
+
+
+def entry(c: list, week_end: list[int], fx: list[float] | None = None, m: list | None = None) -> list | None:
+    """Aus Tagesschlüssen (None = kein Handel) wird der Eintrag für das Cockpit. fx: Euro je Einheit der Heimatwährung an jedem Tag."""
     idx = [i for i, v in enumerate(c) if v is not None]
     if len(idx) < 2 or len(c) - 1 - idx[-1] > 45:
         return None
@@ -171,17 +192,35 @@ def entry(c: list, week_end: list[int]) -> list | None:
         full.append(last)
     w = [g5(full[i - f]) for i in week_end if i >= f]
     d = [g5(v) for v in full[-90:]] if sum(1 for v in c[-90:] if v is not None) >= 30 else []
-    y = full[-252:]
-    r = rsi(full)
-    m = [g5(sum(full[-50:]) / 50) if len(full) >= 50 else None, g5(sum(full[-200:]) / 200) if len(full) >= 200 else None,
-         round(r, 1) if r is not None else None, g5(max(y)), g5(min(y))]
-    return [w, d, m]
+    if m is None:
+        m = numbers([v / x for v, x in zip(full, fx[f:])]) if fx else numbers(full)
+    k = fx[-1] if fx else 1
+    return [w, d, [round(v, 1) if i == 2 else g5(v * k) if v is not None else None for i, v in enumerate(m)] if m[2] is not None else [None if v is None else g5(v * k) for v in m]]
+
+
+def ecb(days: list[str]) -> dict[str, list[float]]:
+    """Euro je Einheit Fremdwährung an jedem Handelstag, aus den Referenzkursen der EZB."""
+    raw = urllib.request.urlopen(urllib.request.Request(ECB, headers={"User-Agent": "Depot-Cockpit"}), timeout=60).read()  # noqa: S310
+    text = zipfile.ZipFile(io.BytesIO(raw)).read("eurofxref-hist.csv").decode("utf-8")
+    rows = {r["Date"]: r for r in csv.DictReader(io.StringIO(text), skipinitialspace=True) if "2025-08-20" <= r["Date"]}
+    out = {}
+    for c in set(HOME.values()):
+        last, vals = None, []
+        old = [d for d in sorted(rows) if d < days[0]]
+        for d in old[-5:] + days:
+            v = (rows.get(d) or {}).get(c) or ""
+            last = 1 / float(v) if v not in ("", "N/A") else last
+            vals.append(last)
+        vals = vals[len(old[-5:]):]
+        if all(vals):
+            out[c] = vals
+    return out
 
 
 # ---------- Wertpapiere ----------
 class Build:
-    def __init__(self, key: str, days: list[str]):
-        self.key, self.days, self.at = key, days, {d: i for i, d in enumerate(days)}
+    def __init__(self, key: str, days: list[str], fx: dict[str, list[float]] | None = None):
+        self.key, self.days, self.at, self.fx = key, days, {d: i for i, d in enumerate(days)}, fx or {}
         self.week_end = [i for i, d in enumerate(days) if i + 1 == len(days) or date.fromisoformat(days[i + 1]).isocalendar()[:2] != date.fromisoformat(d).isocalendar()[:2]]
         self.weeks = [(date.fromisoformat(days[i]) - timedelta(days=date.fromisoformat(days[i]).weekday())).isoformat() for i in self.week_end]
         self.splits: list[str] = []
@@ -223,6 +262,19 @@ class Build:
                     self.splits.append(f"{isin} {self.days[j]} {'1:' + str(round(n)) if n > 1 else str(round(1 / n)) + ':1'}")
         return c
 
+    def chain(self, isin: str, c: list) -> list:
+        """Verlauf der alten ISIN vorn anhängen, wenn der Übergang ohne Sprung passt."""
+        old = SUCC[isin]
+        o = self.unsplit(old, clean(self.closes([(old, ORDER[:3])])[0][old]), "TGAT")
+        a, b = [i for i, v in enumerate(o) if v is not None], [i for i, v in enumerate(c) if v is not None]
+        if not a or not b:
+            return c
+        last = max((i for i in a if i <= b[0]), default=None)
+        if last is None or b[0] - last > 8 or abs(c[b[0]] / o[last] - 1) > 0.1:
+            say("warning", f"Neue ISIN {isin}: Verlauf von {old} passt nicht")
+            return c
+        return [v if v is not None else (o[i] if i <= b[0] else None) for i, v in enumerate(c)]
+
     def batch(self, batch) -> dict[str, list]:
         got, src, pct = self.closes(batch)
         out = {}
@@ -230,7 +282,9 @@ class Build:
             c = clean(c)
             if isin in src and isin not in pct:
                 c = self.unsplit(isin, c, src[isin])
-            e = entry(c, self.week_end)
+            if isin in SUCC:
+                c = self.chain(isin, c)
+            e = entry(c, self.week_end, None if isin in pct else self.fx.get(HOME.get(isin[:2], "")))
             if e:
                 out[isin] = e
         return out
@@ -254,11 +308,18 @@ def universe(key: str, old: dict[str, list[str]]) -> dict[str, list[str]]:
     return out
 
 
-def metals(b: Build) -> dict[str, list]:
+def extras(b: Build) -> dict[str, list]:
+    """Gold und Silber je Unze, dazu die Indizes."""
     got, _, _ = b.closes([(GOLD, ["XETR", "TGAT", "XSTU"]), (SILVER, ["XETR", "TGAT", "XSTU"])])
     gold = [v * OZ if v else None for v in clean(got[GOLD])]
     silver = [v / silver_oz(d) if v else None for v, d in zip(clean(got[SILVER]), b.days)]
-    return {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end))}
+    out = {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end))}
+    got, _, _ = b.closes([(i, ["XETR", "TGAT", "XSTU"]) for i, _ in INDEX.values()])
+    for k, (isin, cur) in INDEX.items():
+        fx = b.fx.get(cur) or [1.0] * len(b.days)
+        if e := entry([v / x if v else None for v, x in zip(clean(got[isin]), fx)], b.week_end):
+            out[k] = e
+    return out
 
 
 # ---------- Krypto ----------
@@ -304,7 +365,15 @@ def crypto(b: Build, state: dict, budget: int = 420) -> tuple[dict[str, list], d
             st["p"][today] = g5(p)
     out = {}
     for s, st in state.items():
-        e = entry([st["p"].get(d) for d in b.days], b.week_end)
+        p = sorted((d, v) for d, v in st["p"].items() if d <= today)
+        if len(p) < 30:
+            continue
+        every, (d0, v0) = [p[0][1]], p[0]  # Kennzahlen über alle Kalendertage, fehlende Wochenenden dazwischen
+        for d1, v1 in p[1:]:
+            gap = (date.fromisoformat(d1) - date.fromisoformat(d0)).days
+            every += [v0 + (v1 - v0) * i / gap for i in range(1, gap + 1)]
+            d0, v0 = d1, v1
+        e = entry([st["p"].get(d) for d in b.days], b.week_end, None, numbers(every, 365))
         if e:
             out["C:" + s] = e
     say("notice", f"Krypto-Verlauf: {len(out)} Coins, {new} neu geholt, {bad} Fehler")
@@ -328,9 +397,10 @@ def main(limit: int | None = None) -> int:
     cal: set[str] = set()
     for s in candles([f"{m}:{i}" for i in CALENDAR for m in ("TGAT", "XETR")], key, **{"from": START, "to": ask}):
         cal.update(day_of(c[0]) for c in s["candles"])
-    b = Build(key, sorted(d for d in cal if START <= d <= ask))
-    if len(b.days) < 200:
-        raise RuntimeError(f"nur {len(b.days)} Handelstage")
+    days = sorted(d for d in cal if START <= d <= ask)
+    if len(days) < 200:
+        raise RuntimeError(f"nur {len(days)} Handelstage")
+    b = Build(key, days, ecb(days))
     uni = universe(key, load("isins.json", {}))
     todo = sorted(uni.items(), key=lambda x: (x[1][0], x[0]))[:limit]
     parts = [todo[i:i + 100] for i in range(0, len(todo), 100)]
@@ -347,7 +417,7 @@ def main(limit: int | None = None) -> int:
     if fails > len(parts) * 0.05:
         raise RuntimeError(f"{fails} von {len(parts)} Teilen fehlgeschlagen, der alte Verlauf bleibt")
     n = len(data)
-    data.update(metals(b))
+    data.update(extras(b))
     kr, state = crypto(b, load("krypto.json", {}))
     data.update(kr)
     boxes: dict[str, dict] = {}
@@ -370,7 +440,7 @@ def main(limit: int | None = None) -> int:
     say("notice", f"Tageskurse bis {b.days[-1]}: {n} von {len(todo)} Werten, {len(b.days)} Handelstage, {len(boxes)} Dateien, {size / 1e6:.1f} MB, "
         f"größte {max(p.stat().st_size for p in (DIR / 'h').iterdir()) // 1024} KB. {STAT['n']} Abrufe, {STAT['bytes'] / 1e6:.0f} MB geladen, "
         f"heute noch frei: {STAT['left']} Abrufe, {int(STAT['leftB'] or 0) / 1e6:.0f} MB. Dauer {time.time() - t0:.0f} s. Fehlteile: {fails}")
-    say("notice", f"{len(b.splits)} Splits erkannt: " + ", ".join(sorted(b.splits)[:400]))
+    say("notice", f"{len(b.splits)} Splits erkannt: " + ", ".join(sorted(b.splits)[:400]) + f"\nWechselkurse: {', '.join(sorted(b.fx))}")
     return 0
 
 
