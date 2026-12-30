@@ -100,8 +100,9 @@ Safari löscht Daten von Webseiten nach sieben Tagen ohne Nutzung, Apps auf dem 
 
 **Impressum:** Name, Anschrift und freiwillig eine E-Mail stehen nur im GitHub-Secret `IMPRESSUM` (eine Angabe je Zeile), nie im Repo. `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie im Impressum.
 Im Datenschutztext steht nur der Name mit Link zum Impressum (`who(1)`), weil günstige Adressdienste die Nutzung dort verbieten (z. B. Flexdienst FlexStart).
-Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Der Betreiber will seine Wohnadresse nicht zeigen
-(30.12.2026): entweder nur Familie und Freunde (dann kein Impressum nötig) oder c/o-Adresse eines Dienstes mit Zustellungsvollmacht. Quelle: Leitfaden der Landesmedienanstalten vom 27.11.2026. Bei neuen Diensten oder Links den Datenschutztext
+Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Ohne Wohnadresse gibt es zwei Wege: nur Familie und
+Freunde (kein Impressum nötig) oder die c/o-Adresse eines Dienstes, der förmliche Zustellungen annimmt. Letzteres ist höchstrichterlich nicht geklärt und Sache des Einzelfalls
+(Leitfaden der Medienanstalten, Stand Oktober 2026, von der LFK Baden-Württemberg verlinkt). Die LFK weist in der Regel erst hin, bevor sie ein Bußgeld verhängt. Bei neuen Diensten oder Links den Datenschutztext
 in `vDatenschutz()` mit anpassen und das Datum „Stand“ ändern.
 
 ## Datenmodell im Browser (`dc_s`)
