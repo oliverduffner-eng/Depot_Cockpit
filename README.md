@@ -9,7 +9,7 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 | Übersicht | Gesamtvermögen, Kurve, Aufteilung |
 | Bestand | Alle Positionen, Konten und Werte in einer Liste, Details beim Antippen |
 | Verlauf | Wertentwicklung, Dividenden und Zinsen |
-| Markt | Ampel, Schwankung, Watchlist, Indizes, Gold und Silber |
+| Markt | Ampel, Watchlist, Gold und Silber (Euro oder Dollar), Indizes |
 | Daten | Der einzige Ort zum Hochladen, Eintragen und Ändern |
 
 ## So funktioniert es
@@ -19,7 +19,7 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 | Kurse der Wertpapiere | `scripts/eu.py` | Rund 70.000 Aktien, ETFs, Fonds und Anleihen nach ISIN in Euro, dazu Gold, Silber und Indizes. Quelle Sparcero (EU-Börsen, 15 Minuten verzögert). |
 | Krypto | `scripts/coins.py` | Die 1.000 größten Coins in Euro. Quelle CoinGecko. |
 | Verlauf und Kennzahlen | `scripts/hist.py` | Tageskurse ab September 2025, 50- und 200-Tage-Linie, RSI, 52-Wochen-Spanne. Einmal je Handelstag nach Börsenschluss. |
-| Zusammenstellen | `scripts/fetch.py` | Holt die Kurse, ergänzt die Wechselkurse der EZB und schreibt alles nach `site/data/`. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
+| Zusammenstellen | `scripts/fetch.py` | Holt die Kurse, ergänzt die Wechselkurse (EZB, CoinGecko) und schreibt alles nach `site/data/`. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
 | Dashboard | `site/index.html` | Wird auf GitHub Pages veröffentlicht und lädt nur die Kurse, die es braucht. |
 | Deine Bestände | nur im Browser | Stückzahlen, Kaufpreise, Depots, Edelmetall und Watchlist liegen im Speicher des Browsers, nicht im Repo. Übertragen auf ein anderes Gerät: unter „Daten“ sichern und dort hochladen. |
 
@@ -28,10 +28,13 @@ Neue Aktien muss niemand anmelden: Mit der ISIN kommt der Kurs von selbst, bei K
 ## Einmalig einrichten
 
 1. **Schlüssel der beiden Kursquellen** anlegen und als Secret hinterlegen (Tabelle unten).
-2. **Settings → Pages → Source: „GitHub Actions“** wählen.
-3. **Actions → „Tageskurse“ → „Run workflow“** einmal starten. Das dauert etwa zehn Minuten und startet danach den Kursabruf.
-4. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.
+2. **Impressum:** ein weiteres Secret mit dem Namen `IMPRESSUM` anlegen, vier Zeilen: Name, Straße, PLZ und Ort, E-Mail. Das Cockpit zeigt die Angaben im Impressum, im Projekt stehen sie nicht.
+3. **Settings → Pages → Source: „GitHub Actions“** wählen.
+4. **Actions → „Tageskurse“ → „Run workflow“** einmal starten. Das dauert etwa zehn Minuten und startet danach den Kursabruf.
+5. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.
    (Die Umgebung „takt“ entsteht beim ersten Lauf von selbst.)
+
+Kurse sofort holen: `…/Depot_Cockpit/#daten/betreiber` öffnen und dort einen GitHub-Schlüssel hinterlegen. Der Bereich ist nur für den Betreiber und sonst nicht sichtbar.
 
 ## Schlüssel der Kursquellen
 
@@ -47,6 +50,6 @@ Ob alles ankommt, steht nach jedem Lauf unter **Actions → „Kurse aktualisier
 ## Hinweise
 
 - Die Indizes sind an ETFs gemessen (iShares S&P 500 und Invesco EQQQ Nasdaq-100, beide mit Währungsabsicherung, und iShares Core DAX), denn deren Kurse sind frei nutzbar.
-- Den VIX darf eine offene Seite nur mit Vertrag der Börse Cboe zeigen. Das Cockpit rechnet stattdessen die tatsächliche Schwankung des S&P 500 aus und verlinkt den VIX.
+- Den VIX darf eine offene Seite nur mit Vertrag der Börse Cboe zeigen. Das Cockpit verlinkt ihn deshalb nur. In die Ampel geht die tatsächliche Schwankung des S&P 500 ein.
 - Gold kommt aus dem Kurs von Xetra-Gold (ein Anteil ist ein Gramm), Silber aus WisdomTree Physical Silver.
 - Keine Anlageberatung. Die Signale beschreiben nur Kurse, Linien und eigene Marken.

@@ -5,11 +5,11 @@ Quelle für Wertpapiere ist Sparcero (Tageskurse der EU-Börsen ab September 202
 (ein Jahr zurück, danach schreibt das Skript selbst fort).
 Ergebnis im Ordner verlauf/ (liegt im Zwischenspeicher von GitHub, nicht im Repo):
   h/<Fach>.json  {"US0231351067": [[Wochenschlüsse], [letzte 90 Tage], [50-Tage, 200-Tage, RSI, 52W-Hoch, 52W-Tief]]}
-                 Beide Reihen enden am letzten Tag, kürzere beginnen später. Coins heißen "C:BTC", Gold "XAU", Silber "XAG" (je Unze),
+                 Beide Reihen enden am letzten Tag, kürzere beginnen später. Coins heißen "C:BTC", Gold "XAU", Silber "XAG" (je Unze, dazu "XAUUSD" und "XAGUSD" in Dollar),
                  Indizes "SPX", "NDX" und "DAX", gemessen an ETFs (index).
   meta.json      Handelstage und Wochen (jeweils Montag) zu den Reihen, Kennung und Anzahl
   isins.json, krypto.json  Gedächtnis für den nächsten Lauf
-Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung (US-Aktien, Gold und Silber in Dollar) und stehen umgerechnet
+Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung (US-Aktien in Dollar) und stehen umgerechnet
 zum letzten Wechselkurs (meta.json, Feld fx) in Euro. So stimmt der Abstand zur 200-Tage-Linie mit dem überein, was andere Seiten zeigen.
 Splits werden erkannt und herausgerechnet, einzelne Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt.
 """
@@ -49,6 +49,7 @@ ORDER = ["TGAT", "XETR", "LSSI", "XHAM", "XSTU", "XFRA", "XMUN", "XDUS", "XHAN"]
 CALENDAR = ["IE00B4L5Y983", "DE0007164600", "US67066G1040", "US0378331005", "DE0008404005"]
 # Neue ISIN -> alte ISIN nach Umfirmierung oder Umtausch 1:1. Der alte Verlauf wird vorn angehängt, wenn die Kurse zusammenpassen.
 SUCC = {"CH1499059983": "CH0012032048", "DE000FRE5EN2": "DE0005785604", "US30233Q1085": "US30231G1022", "BMG162371022": "CA11271J1075"}
+DAILY = ("USD", "GBP", "CHF", "JPY", "CAD", "AUD", "HKD", "DKK", "SEK", "NOK")  # Wechselkurse je Tag für die Kurven im Cockpit
 HOME = {**dict.fromkeys(("US", "KY", "BM", "VG", "MH", "PA", "LR", "PR"), "USD"), "CA": "CAD", "GB": "GBP", "GG": "GBP", "JE": "GBP", "IM": "GBP", "CH": "CHF", "LI": "CHF",
         "DK": "DKK", "SE": "SEK", "NO": "NOK", "JP": "JPY", "HK": "HKD", "CN": "HKD", "AU": "AUD", "NZ": "NZD", "SG": "SGD", "KR": "KRW", "IN": "INR", "IL": "ILS",
         "ZA": "ZAR", "BR": "BRL", "MX": "MXN", "PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "TR": "TRY", "IS": "ISK"}
@@ -327,10 +328,13 @@ def index(b: Build, c: list, plain: list, div: float) -> list:
 
 def extras(b: Build) -> dict[str, list]:
     """Gold und Silber je Unze, dazu die Indizes."""
-    got, _, _ = b.closes([(GOLD, ["XETR", "TGAT", "XSTU"]), (SILVER, ["XETR", "TGAT", "XSTU"])])
+    got, _, _ = b.closes([(GOLD, ["TGAT", "XETR", "XSTU"]), (SILVER, ["TGAT", "XETR", "XSTU"])])
     gold = [v * OZ if v else None for v in clean(got[GOLD])]
     silver = [v / silver_oz(d) if v else None for v, d in zip(clean(got[SILVER]), b.days)]
-    out = {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end, b.fx.get("USD")))}
+    pairs = [("XAU", gold), ("XAG", silver)]
+    if usd := b.fx.get("USD"):
+        pairs += [(k + "USD", [v / x if v else None for v, x in zip(c, usd)]) for k, c in pairs[:2]]
+    out = {k: e for k, c in pairs if (e := entry(c, b.week_end))}
     # US-Indizes mit dem Schluss um 22 Uhr (Tradegate), DAX mit dem Schluss von Xetra
     got, _, _ = b.closes([(i, ["XETR", "TGAT", "XSTU"] if k == "DAX" else ["TGAT", "XETR", "XSTU"]) for k, (h, p, _) in INDEX.items() for i in (h, p) if i])
     for k, (isin, plain, div) in INDEX.items():
@@ -449,7 +453,8 @@ def main(limit: int | None = None) -> int:
         raw = json.dumps(x, separators=(",", ":"))
         size += len(raw)
         (new / "h" / f"{f}.json").write_text(raw, encoding="utf-8")
-    meta = {"v": datetime.now(timezone.utc).strftime("%y%m%d%H%M"), "ask": ask, "n": n, "f": FACHER, "d": b.days[-90:], "w": b.weeks, "fx": {c: g5(v[-1]) for c, v in sorted(b.fx.items())}}
+    meta = {"v": datetime.now(timezone.utc).strftime("%y%m%d%H%M"), "ask": ask, "n": n, "f": FACHER, "d": b.days[-90:], "w": b.weeks, "fx": {c: g5(v[-1]) for c, v in sorted(b.fx.items())},
+            "fxd": {c: [g5(x) for x in b.fx[c][-90:]] for c in DAILY if c in b.fx}}
     (new / "meta.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
     (new / "isins.json").write_text(json.dumps({i: uni[i] for i in data if i in uni}, separators=(",", ":")), encoding="utf-8")
     (new / "krypto.json").write_text(json.dumps(state, separators=(",", ":")), encoding="utf-8")

@@ -4,7 +4,8 @@
   eu.py     Kurse aller Wertpapiere nach ISIN, dazu Indizes, Gold und Silber (Quelle Sparcero)
   coins.py  Krypto (Quelle CoinGecko)
   hist.py   Verlauf und Kennzahlen: rechnet tageskurse.yml einmal je Handelstag, hier wird nur der Ordner verlauf/ übernommen
-Dazu kommen die Wechselkurse der EZB. Ergebnis: site/data/market.json, site/data/eu/ und site/data/h/.
+Dazu kommen die Wechselkurse (EZB, tagsüber laufend über CoinGecko) und die Angaben für das Impressum aus dem GitHub-Secret IMPRESSUM.
+Ergebnis: site/data/market.json, site/data/anbieter.json, site/data/eu/ und site/data/h/.
 Es stehen keine Stückzahlen oder Beträge in diesen Dateien.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import coins
 import eu
@@ -32,10 +34,19 @@ ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 DEAD = ["US3682872078", "US8766292051"]
 # So lange bleibt der frühere Kursverlauf (vor September 2025) abrufbar, damit ihn jedes Gerät einmal sichern kann
 OLD_UNTIL = "2027-01-31"
+MAJOR = ("USD", "GBP", "CHF", "JPY", "CAD", "AUD", "HKD", "DKK", "SEK", "NOK")
 
 
-def rates() -> dict:
-    """fx = Euro je Einheit Fremdwährung, fxD = Tag. Referenzkurse der EZB, bei Ausfall der vorige Stand."""
+def previous() -> dict:
+    """market.json der zuletzt veröffentlichten Seite."""
+    try:
+        return json.loads(eu.page("market.json"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def ecb(old: dict) -> tuple[dict, str]:
+    """Referenzkurse der EZB als Euro je Einheit und ihr Datum, bei Ausfall der vorige Stand."""
     try:
         with urllib.request.urlopen(urllib.request.Request(ECB, headers={"User-Agent": "Depot-Cockpit"}), timeout=30) as r:  # noqa: S310
             xml = r.read().decode("utf-8")
@@ -43,14 +54,38 @@ def rates() -> dict:
         fx = {c: float(f"{1 / float(v):.6g}") for c, v in re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([\d.]+)", xml)}
         if not day or "USD" not in fx:
             raise ValueError("Format der EZB passt nicht")
-        return {"fx": fx, "fxD": day[1]}
+        return fx, day[1]
     except Exception as e:  # noqa: BLE001
         say("warning", f"Wechselkurse: es gilt der vorige Stand, {type(e).__name__}: {e}")
-        try:
-            old = json.loads(eu.page("market.json"))
-            return {k: old[k] for k in ("fx", "fxD") if k in old}
-        except Exception:  # noqa: BLE001
-            return {}
+        return old.get("fx") or {}, old.get("fxD") or ""
+
+
+def rates(old: dict, now: datetime | None = None) -> dict:
+    """fx = Euro je Einheit Fremdwährung, fxD = Tag der EZB. Die laufenden Kurse gelten, wenn sie höchstens 3 % vom Kurs der EZB abweichen.
+    fxc = Stand um 22 Uhr an den letzten Handelstagen, zum Schlusskurs der Wertpapiere passend. Damit stimmt „zum Vortag“ auch in Dollar."""
+    fx, day = ecb(old)
+    live = coins.rates()
+    off = {c: live[c] / v - 1 for c, v in fx.items() if live.get(c)}
+    good = {c: float(f"{live[c]:.6g}") for c, x in off.items() if abs(x) <= 0.03}
+    if live:
+        say("notice", f"Laufende Wechselkurse: {len(good)} von {len(fx)}. Abstand zur EZB: " + ", ".join(f"{c} {off[c]:+.2%}" for c in MAJOR if c in off)
+            + f". Zum Vergleich je Unze: Gold {live.get('XAU', 0):.2f} €, Silber {live.get('XAG', 0):.3f} €")
+    fx = {**fx, **good}
+    close = dict(sorted((old.get("fxc") or {}).items())[-9:])
+    t = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("Europe/Berlin"))
+    if good and t.weekday() < 5 and 8 <= t.hour < 22:
+        close[t.strftime("%Y-%m-%d")] = {c: fx[c] for c in MAJOR if c in fx}
+    return {"fx": fx, "fxD": day, "fxc": close}
+
+
+def imprint() -> None:
+    """Angaben für das Impressum aus dem Secret, eine je Zeile. So stehen sie auf der Seite, aber nicht für immer im öffentlichen Projektverlauf."""
+    rows = [x.strip() for x in os.environ.get("IMPRESSUM", "").replace("\\n", "\n").splitlines() if x.strip()]
+    mail = next((m[0] for x in rows if (m := re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", x))), "")
+    rows = [x for x in rows if "@" not in x]
+    if len(rows) < 3 or not mail:
+        say("warning", "Impressum unvollständig: Das Secret IMPRESSUM braucht vier Zeilen (Name, Straße, PLZ und Ort, E-Mail).")
+    (DATA / "anbieter.json").write_text(json.dumps({"z": rows, "m": mail}, ensure_ascii=False), encoding="utf-8")
 
 
 def history() -> tuple[dict, bool]:
@@ -61,7 +96,7 @@ def history() -> tuple[dict, bool]:
     except (OSError, ValueError) as e:
         say("warning", f"Kein Kursverlauf im Zwischenspeicher: {type(e).__name__}: {e}")
         return {}, True
-    return {"h": {k: meta[k] for k in ("v", "f", "d", "w", "fx") if k in meta}}, meta["ask"] < hist.expected()
+    return {"h": {k: meta[k] for k in ("v", "f", "d", "w", "fx", "fxd") if k in meta}}, meta["ask"] < hist.expected()
 
 
 def old_history() -> None:
@@ -88,10 +123,11 @@ def old_history() -> None:
 def main() -> int:
     DATA.mkdir(parents=True, exist_ok=True)
     old_history()
+    imprint()
     h, stale = history()
-    payload = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **rates(), "dead": DEAD, **eu.prices(), **coins.coins(), **h}
+    payload = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **rates(previous()), "dead": DEAD, **eu.prices(), **coins.coins(), **h}
     (DATA / "market.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    say("notice", f"Wechselkurse vom {payload.get('fxD', '–')}. Gold {payload.get('metal', {}).get('gold', '–')} €, Silber {payload.get('metal', {}).get('silver', '–')} € je Unze. "
+    say("notice", f"EZB vom {payload.get('fxD', '–')}, ein Dollar kostet {payload['fx'].get('USD', '–')} €. Gold {payload.get('metal', {}).get('gold', '–')} €, Silber {payload.get('metal', {}).get('silver', '–')} € je Unze. "
         f"Verlauf bis {(h.get('h') or {}).get('d', ['–'])[-1]}{', neuer Handelstag fehlt noch' if stale else ''}. market.json: {(DATA / 'market.json').stat().st_size // 1024} KB")
     if out := os.environ.get("GITHUB_OUTPUT"):
         with open(out, "a", encoding="utf-8") as f:

@@ -2,7 +2,7 @@
 """Krypto-Kurse in Euro für die 1.000 größten Coins, Quelle CoinGecko.
 
 Läuft nur, wenn ein kostenloser Demo-Schlüssel als GitHub-Secret COINGECKO_KEY hinterlegt ist (10.000 Abrufe im
-Monat, gebraucht werden rund 4.000: vier Seiten je Lauf, dazu der Verlauf in hist.py). Bedingungen: nicht kommerziell, und der Hinweis „Data provided by CoinGecko“
+Monat, gebraucht werden rund 5.000: vier Seiten und die Wechselkurse je Lauf, dazu der Verlauf in hist.py). Bedingungen: nicht kommerziell, und der Hinweis „Data provided by CoinGecko“
 mit Link muss sichtbar sein (steht in der Fußzeile).
 Ergebnis in market.json: "coins": {"BTC": [Kurs in EUR, "Bitcoin"]}, "coinsT": Zeitpunkt.
 """
@@ -17,6 +17,7 @@ from eu import page as published
 from eu import say
 
 URL = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&order=market_cap_desc&per_page=250&page={}"
+RATES = "https://api.coingecko.com/api/v3/exchange_rates"
 PAGES = 4
 # Gängige Coins bei deutschen Brokern, nur zur Kontrolle nach jedem Lauf
 PROBE = ("BTC ETH SOL XRP ADA DOGE DOT LTC BCH LINK AVAX SUI TRX SHIB XLM UNI AAVE ATOM NEAR ALGO ETC FIL ICP HBAR POL XTZ GRT SAND MANA AXS "
@@ -27,6 +28,22 @@ def read(page: int, key: str) -> list:
     req = urllib.request.Request(URL.format(page), headers={"x-cg-demo-api-key": key, "Accept": "application/json", "User-Agent": "Depot-Cockpit"})
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
         return json.load(r)
+
+
+def rates() -> dict[str, float]:
+    """Euro je Einheit Währung, tagsüber laufend neu. Die EZB liefert nur einen Kurs am Tag. Leer ohne Schlüssel oder bei einem Ausfall."""
+    key = os.environ.get("COINGECKO_KEY", "").strip()
+    if not key:
+        return {}
+    try:
+        req = urllib.request.Request(RATES, headers={"x-cg-demo-api-key": key, "Accept": "application/json", "User-Agent": "Depot-Cockpit"})
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+            x = json.load(r)["rates"]
+        eur = float(x["eur"]["value"])
+        return {c.upper(): eur / float(v["value"]) for c, v in x.items() if v.get("type") in ("fiat", "commodity") and float(v["value"]) > 0}
+    except Exception as e:  # noqa: BLE001
+        say("warning", f"Laufende Wechselkurse fehlen, es gilt der Kurs der EZB: {type(e).__name__}: {e}")
+        return {}
 
 
 def previous() -> dict:

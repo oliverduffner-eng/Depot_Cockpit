@@ -22,17 +22,19 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 - `site/index.html` – das komplette Dashboard (eine Datei, kein Build). Läuft auf GitHub Pages:
   https://oliverduffner-eng.github.io/Depot_Cockpit/
   Reihenfolge im Skript: Grundfunktionen, Beispieldaten, Werte/Signale, Speichern und Kursdateien, `calc()`/`holdings()`, Ansichten
-  (`vOver`, `vBestand`, `INFO` = Detailfenster, `vVerlauf`, `vErtr`, `vMarkt`), Verlauf rechnen, `vDaten`, Formulare, Parser, Import, Bedienung.
+  (`vOver`, `vBestand`, `INFO` = Detailfenster, `vVerlauf`, `vErtr`, `vMarkt`), Verlauf rechnen, `vDaten`, Formulare, Parser, Import, `vImpressum`/`vDatenschutz`, Bedienung.
 - Adressen: `#uebersicht`, `#bestand`, `#bestand/<art>` (aktien, etfs, krypto, edelmetall, konten, vorsorge …), `#bestand/d:<depotId>`,
-  `#verlauf`, `#verlauf/ertraege`, `#markt`, `#daten`. Alte Reiter leiten um (`OLD` in `route()`).
-- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm.
+  `#verlauf`, `#verlauf/ertraege`, `#markt`, `#daten`, dazu `#impressum` und `#datenschutz` (Fußzeile) und `#daten/betreiber` (Schlüssel zum Kurseholen,
+  für Fremde nicht sichtbar). Alte Reiter leiten um (`OLD` in `route()`).
+- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm. `vorschau.png` = Bild beim Teilen des Links (1200 × 630).
 
 ### Kurse (seit 30.12.2026 ohne Yahoo, für alle Besucher erlaubt)
 
-Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (`hk()`), dazu `XAU`, `XAG` (je Unze), `SPX`, `NDX`, `DAX`.
+Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (`hk()`), dazu `XAU`, `XAG` (je Unze in Euro), `XAUUSD`, `XAGUSD` (in Dollar), `SPX`, `NDX`, `DAX`.
 
-- `scripts/fetch.py` – stellt bei jedem Lauf `site/data/` zusammen: ruft `eu.py` und `coins.py` auf, holt die Wechselkurse der EZB (`fx` = EUR je Einheit),
-  kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
+- `scripts/fetch.py` – stellt bei jedem Lauf `site/data/` zusammen: ruft `eu.py` und `coins.py` auf, holt die Wechselkurse (`fx` = EUR je Einheit, tagsüber laufend
+  von CoinGecko, wenn sie höchstens 3 % vom EZB-Kurs abweichen; `fxc` = Stand um 22 Uhr an den letzten Tagen für „zum Vortag“ in Dollar, `chgIn()`), schreibt
+  `anbieter.json` aus dem Secret `IMPRESSUM` und kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
 - `scripts/eu.py` – Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro, Quelle Sparcero (sammelt die 15 Minuten verzögerten
   Pflichtdaten der EU-Börsen), Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 70.000 Werte aus 78 Ländern.
   Zeilenformat der Sammeldatei: `{"ISIN":…,"prices":{Börse:{Währung:{p,t}}}}`, nur die letzten Handelstage. Ohne neuen Handel bleibt der letzte Kurs aus dem
@@ -43,17 +45,18 @@ Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (
   Kontrolle: Meldungen am Lauf (`say()`), Stichprobe `config/stichprobe.txt` (`check()`). Lesen ohne Protokoll:
   `gh api repos/$R/check-runs/<build-Job>/annotations`.
 - `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
-  gebraucht rund 4.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
+  gebraucht rund 5.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
   Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile).
 - `scripts/hist.py` – einmal je Handelstag nach 23 Uhr (`tageskurse.yml`): Tagesschlusskurse aller Werte ab 8.9.2025 von Sparcero (`/cgi/candles/`, je 100 Werte
   ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Umsatz erkannt (`is_split()`,
-  beide Listen stehen in den Meldungen am Lauf), Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt (`SUCC`, von Hand pflegen). Kennzahlen rechnen in der Heimatwährung (`HOME`, US-Aktien,
-  Gold und Silber in Dollar) und stehen in Euro zum Kurs `meta.fx`; im Cockpit bringt `ind()` sie auf den heutigen Kurs. Damit stimmt der Abstand zur 200-Tage-Linie
+  beide Listen stehen in den Meldungen am Lauf), Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt (`SUCC`, von Hand pflegen). Kennzahlen rechnen in der Heimatwährung (`HOME`, US-Aktien
+  in Dollar) und stehen in Euro zum Kurs `meta.fx`; im Cockpit bringt `ind()` sie auf den heutigen Kurs, die Kurve läuft über `meta.fxd` ebenfalls in der Heimatwährung. Damit stimmt der Abstand zur 200-Tage-Linie
   mit anderen Seiten überein (geprüft gegen Yahoo: Abweichung meist unter 0,5 Punkte). Krypto: ein Jahr von CoinGecko einmal je Coin, danach schreibt das Skript fort.
   Ergebnis: Ordner `verlauf/` im Zwischenspeicher von GitHub (`actions/cache`, nicht im Repo), 4.096 kleine Dateien `h/<Fach>.json`, zusammen gut 50 MB.
   Das Cockpit lädt nur die Fächer, die es braucht (`fach()`, `loadH()`, gleiche Rechnung wie in Python). Fehlt der Zwischenspeicher, rechnet der nächste Lauf neu.
 - **VIX und Indexstände:** keine frei nutzbare Quelle gefunden. Den VIX gibt Cboe für eine offene Seite nur mit Vertrag heraus (Preisliste: 300 $ im Monat), Google verbietet
-  die Weitergabe seiner Kurse, FRED und Yahoo sind nur für die eigene Nutzung. Deshalb: Indizes an ETFs (`INDEX` in `eu.py`, `IDXP`), statt VIX die Schwankung des S&P 500 über 21 Handelstage (`vol30()`), dazu ein Link und das Feld von Hand.
+  die Weitergabe seiner Kurse, FRED und Yahoo sind nur für die eigene Nutzung. Deshalb: Indizes an ETFs (`INDEX` in `eu.py`, `IDXP`), statt VIX geht die Schwankung des S&P 500 über 21 Handelstage (`vol30()`) in die Ampel ein,
+  der VIX selbst ist nur eine Zeile mit Link zu Google Finance (Wunsch 30.12.2026, keine eigene Anzeige und kein Feld von Hand mehr).
   US-Indizes: Tagesbewegung vom ETF mit Währungsabsicherung (sonst verfälscht der EZB-Tageskurs die Veränderung um bis zu 0,6 Punkte), Höhe vom normalen ETF
   (`index()` in `hist.py`). Gegen den echten S&P 500 geprüft: Tagesänderung im Schnitt 0,3 Punkte daneben, Schwankung 17,9 statt 19,5 %.
 - **Anleihen** stehen in Prozent vom Nennwert. `pctPos()` erkennt sie am dritten Feld im Kurs oder an Art, ISIN, Name (`isBond()`), `bondPx()` rechnet um (Nennwert je Stück 1, 100
@@ -91,13 +94,20 @@ Demo: `?demo` an der Adresse zeigt Beispieldaten, alles bearbeitbar, aber `save(
 kein Betreiber-Kasten. Eigene Daten im selben Browser bleiben unberührt. Ohne `?demo` sieht ein neuer Besucher dieselben
 Beispieldaten (`sample`), bis er „Eigene Daten“ antippt, etwas einträgt oder eine Datei übernimmt (`ensureOwn()`).
 
+Weitere Schlüssel im Gerät: `dc_h` (alter Verlauf), `dc_bak` (Tag der letzten Sicherung), `dc_gh`/`dc_ghT` (Betreiber), `dc_saved`. „Alle Daten löschen“ entfernt alles mit `dc_`.
+Safari löscht Daten von Webseiten nach sieben Tagen ohne Nutzung, Apps auf dem Home-Bildschirm nicht. Darum der Hinweis oben im Reiter „Daten“ (`IOS`, `SAF`) und `keepData()`.
+
+**Impressum:** Name, Anschrift und E-Mail stehen nur im GitHub-Secret `IMPRESSUM` (vier Zeilen), nie im Repo. `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie.
+Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Bei neuen Diensten oder Links den Datenschutztext
+in `vDatenschutz()` mit anpassen und das Datum „Stand“ ändern.
+
 ## Datenmodell im Browser (`dc_s`)
 
 `{v:2, depots:[{id,name}], acc:[{id,name,bank,kind:'verrechnung'|'giro'|'tagesgeld'|'festgeld'|'sonst',bal,rate,d,depot}], pos:[{id,depot,name,isin,sym,cur,type,qty,cost,px,pxD,stop,target}],
 watch:[{id,name,isin,sym,cur,px,pxD,entry,stop,target,fv,note}], metals:[{id,metal,name,g,n,cost}],
 income:[{id,depot,d,name,isin,k:'div'|'zins'|'steuer',brutto,steuer}], other:[{id,name,cat,value,d}],
 snap:[{d,f:2,v:{'D:<depotId>',G,S,'K:<kontoId>','V:<wertId>','X:K'},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
-set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
+set:{hcGold,hcSilver,mcur:'EUR'|'USD' (Gold und Silber im Reiter „Markt“),man:{USD,CHF,…,XAU,XAG}}}`
 
 - `px`/`cur` = manueller Kurs; der Live-Kurs hat Vorrang und wird in `cur` umgerechnet (`eff()`).
 - `sym` = Kürzel, nur noch für Krypto (`BTC` oder früher `BTC-EUR`). Alte Yahoo-Kürzel bei Wertpapieren stören nicht, zählen aber nicht mehr.
@@ -146,7 +156,12 @@ Ein Feld für alles (`#upfile` → `takeFile()`): PDF, CSV/Text und Sicherung (J
 Vorschau in `impBox()`. Das Ziel-Depot schlägt `guessDep()` vor (Broker-Name, sonst gleiche Positionen, sonst neues Depot).
 Positionen, die in der Datei fehlen, werden genannt und ohne Haken entfernt (`goneBy()`, `imp.keep`).
 
-- Depot-CSV (comdirect, Smartbroker+ u. a.): Spalten werden per Überschrift erkannt (`ROLE`-Liste).
+- Depot-CSV (comdirect, Smartbroker+, ING u. a.): Spalten werden per Überschrift erkannt (`ROLE`-Liste), die ISIN auch mitten in einer Spalte („ISIN / WKN“).
+  Listen von Buchungen (Kauf, Verkauf …) werden abgelehnt, sonst käme je Buchung eine Position heraus.
+- Scalable Capital, Transaktions-CSV (`date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency`): `parseSC()` rechnet Bestand, Einstand,
+  Kontostand, Erträge und Verlauf. Nur Status `Executed`. `amount` ist brutto, Gebühr positiv, Steuer positiv (Erstattung negativ). Bei `Security transfer` und
+  `Corporate action` trägt die Stückzahl das Vorzeichen, raus und wieder rein nimmt den Kaufpreis mit. Gebaut nach Beschreibungen und zwei echten Zeilen aus dem Forum von
+  Portfolio Performance, **noch nicht mit einer ganzen echten Datei geprüft**, deshalb die Hinweise in der Vorschau (`imp.notes`).
 - Trade-Republic-Transaktionsexport (`transaction_id`, `shares`, …): `parseTRX()` rechnet Bestand,
   Einstand (gleitender Durchschnitt inkl. Gebühren), Kontostand (Summe amount+fee+tax) und
   Dividenden/Zinsen/Steuerkorrekturen. Splits, Umtausch (MERGER/EXCHANGE) und Abschreibungen werden berücksichtigt.
@@ -167,8 +182,10 @@ Nach Umbauten Summen, Verlauf und Importe gegen die vorige Version vergleichen.
 
 ## Offen
 
-- **Vor einer Freigabe für Fremde:** Impressum und Datenschutzhinweis. (Kurse: seit 30.12.2026 nur noch Quellen mit erlaubter Weitergabe. Rechtsgrundlage der Börsenkurse:
-  MiFIR Art. 13, ESMA-Frage 1553. Direkt bei gettex laden geht nicht, deren Bedingungen verbieten die Weitergabe.)
+- **Freigabe für Fremde:** Es fehlt nur noch das Secret `IMPRESSUM`. Danach entscheiden, ob Suchmaschinen die Seite finden sollen (`<meta name="robots" content="noindex">`).
+  Kurse: seit 30.12.2026 nur Quellen mit erlaubter Weitergabe. Rechtsgrundlage der Börsenkurse: MiFIR Art. 13, ESMA-Frage 1553. Direkt bei gettex laden geht nicht,
+  deren Bedingungen verbieten die Weitergabe. GitHub Pages: höchstens 100 GB im Monat (weiche Grenze), nicht für kommerzielle Angebote.
+- Import von Scalable Capital mit einer echten Datei prüfen. Consorsbank liefert nur die WKN, flatex keinen Export.
 - Ab 1.2.2027: `old_history()` in `fetch.py` und `grabOld()` in `index.html` entfernen.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
 - Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).
