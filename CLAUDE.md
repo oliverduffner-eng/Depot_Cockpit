@@ -46,14 +46,16 @@ Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (
   gebraucht rund 4.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
   Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile).
 - `scripts/hist.py` – einmal je Handelstag nach 23 Uhr (`tageskurse.yml`): Tagesschlusskurse aller Werte ab 8.9.2025 von Sparcero (`/cgi/candles/`, je 100 Werte
-  ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Stückzahl erkannt (`is_split()`),
-  Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt (`SUCC`, von Hand pflegen). Kennzahlen rechnen in der Heimatwährung (`HOME`, US-Aktien,
+  ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Umsatz erkannt (`is_split()`,
+  beide Listen stehen in den Meldungen am Lauf), Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt (`SUCC`, von Hand pflegen). Kennzahlen rechnen in der Heimatwährung (`HOME`, US-Aktien,
   Gold und Silber in Dollar) und stehen in Euro zum Kurs `meta.fx`; im Cockpit bringt `ind()` sie auf den heutigen Kurs. Damit stimmt der Abstand zur 200-Tage-Linie
   mit anderen Seiten überein (geprüft gegen Yahoo: Abweichung meist unter 0,5 Punkte). Krypto: ein Jahr von CoinGecko einmal je Coin, danach schreibt das Skript fort.
   Ergebnis: Ordner `verlauf/` im Zwischenspeicher von GitHub (`actions/cache`, nicht im Repo), 4.096 kleine Dateien `h/<Fach>.json`, zusammen gut 50 MB.
   Das Cockpit lädt nur die Fächer, die es braucht (`fach()`, `loadH()`, gleiche Rechnung wie in Python). Fehlt der Zwischenspeicher, rechnet der nächste Lauf neu.
 - **VIX und Indexstände:** keine frei nutzbare Quelle gefunden. Den VIX gibt Cboe für eine offene Seite nur mit Vertrag heraus (Preisliste: 300 $ im Monat), Google verbietet
-  die Weitergabe seiner Kurse, FRED und Yahoo sind nur für die eigene Nutzung. Deshalb: Indizes an ETFs (`IDXP`), statt VIX die Schwankung des S&P 500 über 21 Handelstage (`vol30()`), dazu ein Link und das Feld von Hand.
+  die Weitergabe seiner Kurse, FRED und Yahoo sind nur für die eigene Nutzung. Deshalb: Indizes an ETFs (`INDEX` in `eu.py`, `IDXP`), statt VIX die Schwankung des S&P 500 über 21 Handelstage (`vol30()`), dazu ein Link und das Feld von Hand.
+  US-Indizes: Tagesbewegung vom ETF mit Währungsabsicherung (sonst verfälscht der EZB-Tageskurs die Veränderung um bis zu 0,6 Punkte), Höhe vom normalen ETF
+  (`index()` in `hist.py`). Gegen den echten S&P 500 geprüft: Tagesänderung im Schnitt 0,3 Punkte daneben, Schwankung 17,9 statt 19,5 %.
 - **Anleihen** stehen in Prozent vom Nennwert. `pctPos()` erkennt sie am dritten Feld im Kurs oder an Art, ISIN, Name (`isBond()`), `bondPx()` rechnet um (Nennwert je Stück 1, 100
   oder 1.000 aus dem Kaufpreis). Fremdwährung (`bondFx()`): Es bleibt beim Kurs aus der Datei. `eff().pc` = Kurs in Prozent, Stop und Ziel gelten dann auch in Prozent.
 - **Nur WKN in der Datei:** `wknIsin()` bildet für deutsche Papiere die ISIN (DE000 + WKN + Prüfziffer) und übernimmt sie, wenn es einen Kurs gibt. Für ausländische Papiere

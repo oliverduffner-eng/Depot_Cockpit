@@ -6,7 +6,7 @@ Quelle für Wertpapiere ist Sparcero (Tageskurse der EU-Börsen ab September 202
 Ergebnis im Ordner verlauf/ (liegt im Zwischenspeicher von GitHub, nicht im Repo):
   h/<Fach>.json  {"US0231351067": [[Wochenschlüsse], [letzte 90 Tage], [50-Tage, 200-Tage, RSI, 52W-Hoch, 52W-Tief]]}
                  Beide Reihen enden am letzten Tag, kürzere beginnen später. Coins heißen "C:BTC", Gold "XAU", Silber "XAG" (je Unze),
-                 Indizes "SPX", "NDX" (in Dollar) und "DAX", gemessen an ETFs.
+                 Indizes "SPX", "NDX" und "DAX", gemessen an ETFs (index).
   meta.json      Handelstage und Wochen (jeweils Montag) zu den Reihen, Kennung und Anzahl
   isins.json, krypto.json  Gedächtnis für den nächsten Lauf
 Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung (US-Aktien, Gold und Silber in Dollar) und stehen umgerechnet
@@ -311,16 +311,31 @@ def universe(key: str, old: dict[str, list[str]]) -> dict[str, list[str]]:
     return out
 
 
+def index(b: Build, c: list, plain: list, div: float) -> list:
+    """Verlauf eines US-Index ohne Einfluss des Wechselkurses, am letzten Tag gleich dem Kurs des abgesicherten ETF (c).
+    Der abgesicherte ETF liefert die Tagesbewegung, der normale ETF in Dollar die Höhe. Ihr Verhältnis, geglättet über vier Wochen, rechnet die Kosten
+    der Absicherung heraus. div: Dividenden im Jahr, die im ETF stecken, im Index aber nicht."""
+    rel = [u / x / v if u and v else None for u, v, x in zip(plain, c, b.fx["USD"])]
+    q, last = [], None
+    for i in range(len(c)):
+        w = [x for x in rel[max(0, i - 10):i + 11] if x]
+        last = median(w) if w else last
+        q.append(last)
+    end = date.fromisoformat(b.days[-1])
+    return [v * r / q[-1] * (1 + div) ** ((end - date.fromisoformat(d)).days / 365) if v and r else None for v, r, d in zip(c, q, b.days)]
+
+
 def extras(b: Build) -> dict[str, list]:
     """Gold und Silber je Unze, dazu die Indizes."""
     got, _, _ = b.closes([(GOLD, ["XETR", "TGAT", "XSTU"]), (SILVER, ["XETR", "TGAT", "XSTU"])])
     gold = [v * OZ if v else None for v in clean(got[GOLD])]
     silver = [v / silver_oz(d) if v else None for v, d in zip(clean(got[SILVER]), b.days)]
     out = {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end, b.fx.get("USD")))}
-    got, _, _ = b.closes([(i, ["XETR", "TGAT", "XSTU"]) for i, _ in INDEX.values()])
-    for k, (isin, cur) in INDEX.items():
-        fx = b.fx.get(cur) or [1.0] * len(b.days)
-        if e := entry([v / x if v else None for v, x in zip(clean(got[isin]), fx)], b.week_end):
+    # US-Indizes mit dem Schluss um 22 Uhr (Tradegate), DAX mit dem Schluss von Xetra
+    got, _, _ = b.closes([(i, ["XETR", "TGAT", "XSTU"] if k == "DAX" else ["TGAT", "XETR", "XSTU"]) for k, (h, p, _) in INDEX.items() for i in (h, p) if i])
+    for k, (isin, plain, div) in INDEX.items():
+        c = clean(got[isin])
+        if e := entry(index(b, c, clean(got[plain]), div) if plain and "USD" in b.fx else c, b.week_end):
             out[k] = e
     return out
 

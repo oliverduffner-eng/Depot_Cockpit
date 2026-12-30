@@ -40,7 +40,9 @@ KEEP = 30  # Tage, so lange bleibt der letzte Kurs ohne neuen Handel stehen
 OZ = 31.1034768
 GOLD = "DE000A0S9GB0"  # Xetra-Gold: ein Anteil ist 1 Gramm
 SILVER = "JE00B1VS3333"  # WisdomTree Physical Silver
-INDEX = {"SPX": ("IE00B5BMR087", "USD"), "NDX": ("IE00B53SZB19", "USD"), "DAX": ("DE0005933931", "EUR")}  # iShares Core S&P 500, Nasdaq 100, Core DAX
+# Indizes, gemessen an ETFs: für den Kurs (US-Indizes mit Währungsabsicherung), für die Höhe (ohne Absicherung, in Dollar), Dividenden im Jahr.
+# iShares S&P 500 EUR Hedged und Core S&P 500, Invesco EQQQ Nasdaq-100 EUR Hedged und iShares Nasdaq 100, iShares Core DAX
+INDEX = {"SPX": ("IE00B3ZW0K18", "IE00B5BMR087", 0.01), "NDX": ("IE00BYVTMS52", "IE00B53SZB19", 0.005), "DAX": ("DE0005933931", "", 0)}
 
 
 def silver_oz(day: str) -> float:
@@ -203,11 +205,11 @@ def always(by: dict[str, dict], now: float) -> dict:
         x = by.get(isin[:2], {}).get(isin)
         return [x[0], (today - timedelta(days=x[1])).isoformat()] if x else None
 
-    out: dict = {"px": {i: at(i) for i, _ in INDEX.values() if at(i)}}
+    out: dict = {"px": {i: at(i) for i, *_ in INDEX.values() if at(i)}}
     g, s = at(GOLD), at(SILVER)
     if g and s:
         out["metal"] = {"gold": round(g[0] * OZ, 2), "silver": round(s[0] / silver_oz(s[1]), 3), "d": min(g[1], s[1])}
-    miss = [i for i in (GOLD, SILVER, *(i for i, _ in INDEX.values())) if not at(i)]
+    miss = [i for i in (GOLD, SILVER, *(i for i, *_ in INDEX.values())) if not at(i)]
     if miss:
         say("warning", f"Ohne Kurs: {', '.join(miss)}")
     return out

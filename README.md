@@ -46,7 +46,7 @@ Ob alles ankommt, steht nach jedem Lauf unter **Actions → „Kurse aktualisier
 
 ## Hinweise
 
-- Die Indizes sind an ETFs gemessen (iShares Core S&P 500, iShares Nasdaq 100, iShares Core DAX), denn deren Kurse sind frei nutzbar.
+- Die Indizes sind an ETFs gemessen (iShares S&P 500 und Invesco EQQQ Nasdaq-100, beide mit Währungsabsicherung, und iShares Core DAX), denn deren Kurse sind frei nutzbar.
 - Den VIX darf eine offene Seite nur mit Vertrag der Börse Cboe zeigen. Das Cockpit rechnet stattdessen die tatsächliche Schwankung des S&P 500 aus und verlinkt den VIX.
 - Gold kommt aus dem Kurs von Xetra-Gold (ein Anteil ist ein Gramm), Silber aus WisdomTree Physical Silver.
 - Keine Anlageberatung. Die Signale beschreiben nur Kurse, Linien und eigene Marken.

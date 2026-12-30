@@ -165,8 +165,8 @@ footer{padding:26px 16px 24px;color:var(--mut);font-size:13px;max-width:1080px;m
 
 <script>
 const OZ=31.1034768;
-/* Indizes werden an ETFs gemessen, S&P 500 und Nasdaq in Dollar */
-const K={spx:'SPX',dax:'DAX',ndx:'NDX',gold:'XAU',silver:'XAG'},IDXP={SPX:['IE00B5BMR087','USD'],NDX:['IE00B53SZB19','USD'],DAX:['DE0005933931','EUR']};
+/* Indizes werden an ETFs gemessen (IDXP). Bei S&P 500 und Nasdaq sind es ETFs mit Währungsabsicherung, der Dollarkurs spielt dann keine Rolle. */
+const K={spx:'SPX',dax:'DAX',ndx:'NDX',gold:'XAU',silver:'XAG'},IDXP={SPX:'IE00B3ZW0K18',NDX:'IE00BYVTMS52',DAX:'DE0005933931'};
 const $=s=>document.querySelector(s);
 const view=$('#view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -318,10 +318,10 @@ async function loadH(keys){const v=MD.h?.v;if(!v)return false;const want=[...new
   await Promise.all(want.map(async f=>{try{const r=await fetch(`data/h/${f}.json?v=${v}`);if(r.ok)Object.assign(H,await r.json());else if(r.status!==404)return;hB[f]=v}catch(e){}}));return true}
 const baseKeys=()=>[...S.pos.concat(S.watch).map(hk),...Object.values(K)];
 async function loadKeys(){if(!PAST)await grabOld();if(await loadH(baseKeys()))render()}
-/* Letzter Kurs mit Datum, in Euro, bei Indizes in deren Währung */
+/* Letzter Kurs mit Datum, in Euro */
 function pxOf(k){if(k.startsWith('C:')){const c=MD.coins?.[k.slice(2)];return c?[c[0],MD.coinsT.slice(0,10)]:null}
   if(k==='XAU'||k==='XAG'){const v=MD.metal?.[k==='XAU'?'gold':'silver'];return ok(v)?[v,MD.metal.d]:null}
-  const e=IDXP[k];if(e){const x=EU[e[0]],r=rate(e[1]);return x&&ok(r)?[x[0]/r,x[1]]:null}return EU[k]||null}
+  return EU[IDXP[k]||k]||null}
 /* Kennzahlen zu einem Schlüssel, in Euro. Gerechnet sind sie in der Heimatwährung hc (US-Aktien, Gold und Silber in Dollar) und umgerechnet
    zum Wechselkurs vom letzten Handelstag (MD.h.fx), g bringt sie auf den heutigen. So stimmt der Abstand zur 200-Tage-Linie mit anderen Seiten überein. */
 const homeCur=k=>{const c=k==='XAU'||k==='XAG'?'USD':ISINR.test(k)?LC[k.slice(0,2)]:'',h=c==='CNY'?'HKD':c;return ok(MD.h?.fx?.[h])&&ok(rate(h))?h:'EUR'};
@@ -453,8 +453,8 @@ const INFO={
   watch(id){const w=S.watch.find(x=>x.id===id);if(!w)return null;const e=eff(w),i=indIn(hk(w),e),px=e.px,c=crv(px,w.stop,w.target),de=ok(w.entry)&&ok(px)?px/w.entry-1:null,mos=ok(w.fv)&&ok(px)?1-px/w.fv:null,r=rate(e.cur);
     return{title:w.name,sub:w.isin||w.sym||'ohne ISIN',edit:['watch',id],html:`<p class="ival"><b>${ok(px)?`${fp(px)} ${esc(e.cur)}`:'ohne Kurs'}</b><span class="${cls(i.chg)}">${ok(i.chg)?pct(i.chg)+' zum Vortag':''}</span></p><p>${pill(wsig(w))}</p>${spark(i.spark,i.sma200)}${rangeBar(w,i,px)}${dl([['In Euro',e.cur!=='EUR'&&ok(px)&&ok(r)?eur(px*r,2):null],['Einstieg ab',fmt(w.entry),ok(de)?`${pct(de)} vom Einstieg entfernt`:''],['Stop-Loss',fmt(w.stop)],['Kursziel',fmt(w.target)],['Chance-Risiko-Verhältnis',ok(c)?fmt(c,1)+' : 1':null],['Fair Value',fmt(w.fv),ok(mos)?`Sicherheitsmarge ${pct(mos,0)}`:''],...indRows(i)])}${w.note?`<p>${esc(w.note)}</p>`:''}`}},
   idx(k){const i=ind(K[k]),gold=k==='gold'||k==='silver',s=gold?spot(k):null,u=rate('USD');
-    return{title:IDX[k],sub:gold?'in Euro':`gemessen am ${ETFN[k]}${k==='dax'?'':', in Dollar'}`,html:`<p class="ival"><b>${gold?eur(s,k==='gold'?0:2):pct(i.chg)}</b><span class="${gold?cls(i.chg):'mut'}">${gold?(ok(i.chg)?pct(i.chg)+' zum Vortag':''):'zum Vortag'}</span></p>${spark(i.spark,i.sma200)}${dl([gold?['je Gramm',ok(s)?eur(s/OZ,2):null]:null,gold?['US-Dollar je Unze',ok(s)&&ok(u)?fmt(s/u,k==='gold'?0:2):null]:['Kurs vom',dDE(i.d)],...indRows({...i,r52:gold?span(i):null}),gold?null:['Unter dem 52-Wochen-Hoch',ok(i.px)&&ok(i.hi52)?pctU(1-i.px/i.hi52):null]])}`}}};
-const IDX={spx:'S&P 500',dax:'DAX',ndx:'Nasdaq 100',gold:'Gold je Unze',silver:'Silber je Unze'},ETFN={spx:'iShares Core S&P 500',dax:'iShares Core DAX',ndx:'iShares Nasdaq 100'};
+    return{title:IDX[k],sub:gold?'in Euro':`gemessen am ${ETFN[k]}`,html:`<p class="ival"><b>${gold?eur(s,k==='gold'?0:2):pct(i.chg)}</b><span class="${gold?cls(i.chg):'mut'}">${gold?(ok(i.chg)?pct(i.chg)+' zum Vortag':''):'zum Vortag'}</span></p>${spark(i.spark,i.sma200)}${dl([gold?['je Gramm',ok(s)?eur(s/OZ,2):null]:null,gold?['US-Dollar je Unze',ok(s)&&ok(u)?fmt(s/u,k==='gold'?0:2):null]:['Kurs vom',dDE(i.d)],...indRows({...i,r52:gold?span(i):null}),gold?null:['Unter dem 52-Wochen-Hoch',ok(i.px)&&ok(i.hi52)?pctU(1-i.px/i.hi52):null]])}`}}};
+const IDX={spx:'S&P 500',dax:'DAX',ndx:'Nasdaq 100',gold:'Gold je Unze',silver:'Silber je Unze'},ETFN={spx:'iShares S&P 500 EUR Hedged',dax:'iShares Core DAX',ndx:'Invesco EQQQ Nasdaq-100 EUR Hedged'};
 
 /* ---------- Verlauf ---------- */
 const sw=e=>`<div class="seg dk" role="group" aria-label="Ansicht"><a href="#verlauf" aria-current="${!e}">Wert</a><a href="#verlauf/ertraege" aria-current="${e}">Dividenden und Zinsen</a></div>`;
