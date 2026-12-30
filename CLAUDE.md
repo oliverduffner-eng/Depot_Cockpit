@@ -39,13 +39,14 @@ Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (
   Pflichtdaten der EU-Börsen), Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 70.000 Werte aus 78 Ländern.
   Zeilenformat der Sammeldatei: `{"ISIN":…,"prices":{Börse:{Währung:{p,t}}}}`, nur die letzten Handelstage. Ohne neuen Handel bleibt der letzte Kurs aus dem
   vorigen Stand bis zu 30 Tage stehen (`carry()`), bei Ausfall der ganze vorige Stand. Nur Börsen für Privatanleger (`DE`), kein Blockhandel (XIGG), keine Eurex.
-  Schreibt `site/data/eu/<Land>.json` und in `market.json` `eu`/`euT`/`euN`, `px` (Index-ETFs) und `metal` (Gold aus Xetra-Gold, Silber aus WisdomTree Physical
-  Silver mit fallendem Anspruch, `silver_oz()`). Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]` = [Kurs, Datum, 1 = Prozent]).
+  Schreibt `site/data/eu/<Land>.json` und in `market.json` `eu`/`euT`/`euN`, `px` (Index-ETFs) und als Kontrolle und Ersatz `metal` (Gold aus Xetra-Gold, Silber aus
+  WisdomTree Physical Silver mit fallendem Anspruch, `silver_oz()`; der Silber-ETC steht oft Stunden still). Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]` = [Kurs, Datum, 1 = Prozent]).
   Der sichtbare Hinweis „Data by Sparcero“ in der Fußzeile ist Bedingung, ebenso: niemals Geld für die Kurse verlangen.
   Kontrolle: Meldungen am Lauf (`say()`), Stichprobe `config/stichprobe.txt` (`check()`). Lesen ohne Protokoll:
   `gh api repos/$R/check-runs/<build-Job>/annotations`.
 - `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
   gebraucht rund 5.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
+  Von hier kommen auch die laufenden Wechselkurse und der Spotpreis von Gold und Silber (`rates()`, geprüft 30.12.2026 gegen gold.de und goldpreis.de: höchstens 0,2 % daneben).
   Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile).
 - `scripts/hist.py` – einmal je Handelstag nach 23 Uhr (`tageskurse.yml`): Tagesschlusskurse aller Werte ab 8.9.2025 von Sparcero (`/cgi/candles/`, je 100 Werte
   ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Umsatz erkannt (`is_split()`,

@@ -328,7 +328,7 @@ def index(b: Build, c: list, plain: list, div: float) -> list:
 
 def extras(b: Build) -> dict[str, list]:
     """Gold und Silber je Unze, dazu die Indizes."""
-    got, _, _ = b.closes([(GOLD, ["TGAT", "XETR", "XSTU"]), (SILVER, ["TGAT", "XETR", "XSTU"])])
+    got, _, _ = b.closes([(GOLD, ["XETR", "TGAT", "XSTU"]), (SILVER, ["XETR", "TGAT", "XSTU"])])
     gold = [v * OZ if v else None for v in clean(got[GOLD])]
     silver = [v / silver_oz(d) if v else None for v, d in zip(clean(got[SILVER]), b.days)]
     pairs = [("XAU", gold), ("XAG", silver)]

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Stellt die Kursdateien für das Depot-Cockpit zusammen. Läuft bei jedem Kursabruf (update.yml), etwa alle 30 Minuten.
 
-  eu.py     Kurse aller Wertpapiere nach ISIN, dazu Indizes, Gold und Silber (Quelle Sparcero)
-  coins.py  Krypto (Quelle CoinGecko)
+  eu.py     Kurse aller Wertpapiere nach ISIN, dazu Indizes (Quelle Sparcero)
+  coins.py  Krypto, Gold, Silber und laufende Wechselkurse (Quelle CoinGecko)
   hist.py   Verlauf und Kennzahlen: rechnet tageskurse.yml einmal je Handelstag, hier wird nur der Ordner verlauf/ übernommen
-Dazu kommen die Wechselkurse (EZB, tagsüber laufend über CoinGecko) und die Angaben für das Impressum aus dem GitHub-Secret IMPRESSUM.
+Dazu kommen die Referenzkurse der EZB und die Angaben für das Impressum aus dem GitHub-Secret IMPRESSUM.
 Ergebnis: site/data/market.json, site/data/anbieter.json, site/data/eu/ und site/data/h/.
 Es stehen keine Stückzahlen oder Beträge in diesen Dateien.
 """
@@ -60,22 +60,28 @@ def ecb(old: dict) -> tuple[dict, str]:
         return old.get("fx") or {}, old.get("fxD") or ""
 
 
-def rates(old: dict, now: datetime | None = None) -> dict:
+def rates(old: dict, etc: dict | None = None, now: datetime | None = None) -> dict:
     """fx = Euro je Einheit Fremdwährung, fxD = Tag der EZB. Die laufenden Kurse gelten, wenn sie höchstens 3 % vom Kurs der EZB abweichen.
+    metal = Gold und Silber je Unze. Auch hier gilt der laufende Preis, solange er höchstens 4 % neben den Börsenkursen von Xetra-Gold und
+    Silber-ETC (etc) liegt. Der Silber-ETC wird zu selten gehandelt, sein letzter Kurs ist oft Stunden alt.
     fxc = Stand um 22 Uhr an den letzten Handelstagen, zum Schlusskurs der Wertpapiere passend. Damit stimmt „zum Vortag“ auch in Dollar."""
     fx, day = ecb(old)
     live = coins.rates()
+    t = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("Europe/Berlin"))
     off = {c: live[c] / v - 1 for c, v in fx.items() if live.get(c)}
     good = {c: float(f"{live[c]:.6g}") for c, x in off.items() if abs(x) <= 0.03}
     if live:
         say("notice", f"Laufende Wechselkurse: {len(good)} von {len(fx)}. Abstand zur EZB: " + ", ".join(f"{c} {off[c]:+.2%}" for c in MAJOR if c in off)
-            + f". Zum Vergleich je Unze: Gold {live.get('XAU', 0):.2f} €, Silber {live.get('XAG', 0):.3f} €")
+            + f". Gold {live.get('XAU', 0):.2f} € und Silber {live.get('XAG', 0):.3f} € je Unze, an der Börse {(etc or {}).get('gold', '–')} und {(etc or {}).get('silver', '–')}")
     fx = {**fx, **good}
+    spot = [live.get("XAU"), live.get("XAG")]
+    if all(spot) and (not etc or all(abs(x / etc[k] - 1) <= 0.04 for x, k in zip(spot, ("gold", "silver")))):
+        etc = {"gold": round(spot[0], 2), "silver": round(spot[1], 3), "d": t.strftime("%Y-%m-%d")}
+        good = {**good, "XAU": etc["gold"], "XAG": etc["silver"]}
     close = dict(sorted((old.get("fxc") or {}).items())[-9:])
-    t = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("Europe/Berlin"))
-    if good and t.weekday() < 5 and 8 <= t.hour < 22:
-        close[t.strftime("%Y-%m-%d")] = {c: fx[c] for c in MAJOR if c in fx}
-    return {"fx": fx, "fxD": day, "fxc": close}
+    if live and t.weekday() < 5 and 8 <= t.hour < 22:
+        close[t.strftime("%Y-%m-%d")] = {c: good[c] for c in (*MAJOR, "XAU", "XAG") if c in good}
+    return {"fx": fx, "fxD": day, "fxc": close, **({"metal": etc} if etc else {})}
 
 
 def imprint() -> None:
@@ -125,7 +131,8 @@ def main() -> int:
     old_history()
     imprint()
     h, stale = history()
-    payload = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **rates(previous()), "dead": DEAD, **eu.prices(), **coins.coins(), **h}
+    now, px = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), eu.prices()
+    payload = {"updated": now, "dead": DEAD, **px, **rates(previous(), px.get("metal")), **coins.coins(), **h}
     (DATA / "market.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     say("notice", f"EZB vom {payload.get('fxD', '–')}, ein Dollar kostet {payload['fx'].get('USD', '–')} €. Gold {payload.get('metal', {}).get('gold', '–')} €, Silber {payload.get('metal', {}).get('silver', '–')} € je Unze. "
         f"Verlauf bis {(h.get('h') or {}).get('d', ['–'])[-1]}{', neuer Handelstag fehlt noch' if stale else ''}. market.json: {(DATA / 'market.json').stat().st_size // 1024} KB")

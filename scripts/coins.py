@@ -31,7 +31,7 @@ def read(page: int, key: str) -> list:
 
 
 def rates() -> dict[str, float]:
-    """Euro je Einheit Währung, tagsüber laufend neu. Die EZB liefert nur einen Kurs am Tag. Leer ohne Schlüssel oder bei einem Ausfall."""
+    """Euro je Einheit Währung, dazu Gold (XAU) und Silber (XAG) je Unze, alle paar Minuten neu. Leer ohne Schlüssel oder bei einem Ausfall."""
     key = os.environ.get("COINGECKO_KEY", "").strip()
     if not key:
         return {}
@@ -42,7 +42,7 @@ def rates() -> dict[str, float]:
         eur = float(x["eur"]["value"])
         return {c.upper(): eur / float(v["value"]) for c, v in x.items() if v.get("type") in ("fiat", "commodity") and float(v["value"]) > 0}
     except Exception as e:  # noqa: BLE001
-        say("warning", f"Laufende Wechselkurse fehlen, es gilt der Kurs der EZB: {type(e).__name__}: {e}")
+        say("warning", f"Laufende Kurse fehlen, es gelten die der EZB und der Börsen: {type(e).__name__}: {e}")
         return {}
 
 
