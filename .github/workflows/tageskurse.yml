@@ -1,0 +1,45 @@
+name: Tageskurse
+
+# Einmal je Handelstag nach Börsenschluss: Schlusskurse aller Wertpapiere, Verlauf und Kennzahlen (scripts/hist.py).
+# Das Ergebnis liegt im Zwischenspeicher von GitHub, update.yml veröffentlicht es beim nächsten Kursabruf.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tageskurse
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Letzten Stand laden
+        uses: actions/cache/restore@v4
+        with:
+          path: verlauf
+          key: verlauf-${{ github.run_id }}
+          restore-keys: verlauf-
+
+      - name: Tageskurse holen und rechnen
+        run: python3 scripts/hist.py
+        env:
+          SPARCERO_KEY: ${{ secrets.SPARCERO_KEY }}
+          COINGECKO_KEY: ${{ secrets.COINGECKO_KEY }}
+
+      - name: Vergleich mit den bisherigen Kursen (nur bis zur Umstellung)
+        continue-on-error: true
+        run: python3 scripts/vergleich.py
+        env:
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+
+      - name: Stand sichern
+        uses: actions/cache/save@v4
+        with:
+          path: verlauf
+          key: verlauf-${{ github.run_id }}
