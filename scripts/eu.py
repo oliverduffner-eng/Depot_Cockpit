@@ -198,7 +198,7 @@ def prices(now: float | None = None) -> dict:
     idx = write(by, now)
     top = sorted(by, key=lambda cc: -len(by[cc]))[:6]
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs, aus {len(idx)} Ländern. {len(drop)} Zertifikate weggelassen. Jüngster Kurs {t}.\n"
+    say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs aus dem vorigen Stand ({sum(len(f['p']) for f in old.values())} Werte), aus {len(idx)} Ländern. {len(drop)} Zertifikate weggelassen. Jüngster Kurs {t}.\n"
         f"Größte Dateien: {', '.join(f'{cc} {len(by[cc])}' for cc in top)}")
     return {"eu": idx, "euT": t, "euN": n + kept}
 

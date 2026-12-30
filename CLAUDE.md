@@ -40,8 +40,8 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
   Kaufpreis). Fremdwährung (`bondFx()`): Es bleibt beim Kurs aus der Datei. `eff().pc` = Kurs in Prozent, Stop und Ziel gelten dann auch in Prozent.
 - **Nur WKN in der Datei:** `wknIsin()` bildet für deutsche Papiere die ISIN (DE000 + WKN + Prüfziffer) und übernimmt sie, wenn es einen Kurs gibt. Für ausländische Papiere
   gibt es keine freie Zuordnung, dann steht „ISIN fehlt“ unter „Daten“.
-- `scripts/coins.py` – **vorbereitet, noch nicht mit echten Daten geprüft:** die 500 größten Coins in Euro, Quelle CoinGecko, nur mit GitHub-Secret `COINGECKO_KEY`
-  (Tarif Demo, 10.000 Abrufe im Monat, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinOf()`),
+- `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
+  gebraucht rund 4.000, nicht kommerziell). Läuft seit 30.12.2026, Abweichung zu Yahoo bei acht Coins höchstens 0,3 %. Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinOf()`),
   Yahoo hat bisher Vorrang. Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile, `#cgsrc`).
 - `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
 - `config/isin-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel (`-` = nicht handelbar, Wert 0). Steht in `market.json` als `isin`;
@@ -148,12 +148,11 @@ Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `d
 ## Offen
 
 - **Vor einer Freigabe für Fremde:**
-  1. `COINGECKO_KEY` anlegen lassen und den ersten echten Lauf prüfen.
-  2. Danach Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
+  1. Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
      Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto über CoinGecko, Indizes über ETFs.
      Rechtsgrundlage: MiFIR Art. 13, ESMA-Frage 1553 (kostenlose Weitergabe verzögerter Kurse darf nicht beschränkt werden). Direkt bei gettex laden geht
      nicht, deren Bedingungen verbieten die Weitergabe.
-  3. Impressum und Datenschutzhinweis.
+  2. Impressum und Datenschutzhinweis.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
 - Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
 - Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).

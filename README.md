@@ -18,7 +18,7 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 |---|---|---|
 | Kurse und Kennzahlen | `scripts/fetch.py`, läuft per GitHub Action | Holt Kurse von Yahoo Finance, rechnet 200-Tage-Linie, RSI, 52-Wochen-Spanne, VIX, DAX, S&P 500, Gold, Silber und Wechselkurse. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
 | Kurse nach ISIN | `scripts/eu.py` | Rund 66.000 Aktien, ETFs, Fonds und Anleihen in Euro, Quelle Sparcero. |
-| Krypto | `scripts/coins.py` | Die 500 größten Coins in Euro, Quelle CoinGecko. Erst aktiv, wenn der Schlüssel hinterlegt ist. |
+| Krypto | `scripts/coins.py` | Die 1.000 größten Coins in Euro, Quelle CoinGecko. |
 | Kürzel | `config/symbols.txt` | Liste der Aktien/ETFs, für die Kurse geholt werden. Nur Kürzel, keine Beträge. |
 | Dashboard | `site/index.html` | Wird auf GitHub Pages veröffentlicht. Liest `data/market.json`. |
 | Deine Bestände | nur im Browser | Stückzahlen, Einstände, Depots, Edelmetall und Watchlist-Marken liegen im Speicher des Browsers, nicht im Repo. Übertragen auf ein anderes Gerät: unter „Daten“ sichern und dort einspielen. |
