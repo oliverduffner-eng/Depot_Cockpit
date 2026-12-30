@@ -139,7 +139,7 @@ def jumps(c: list) -> list[tuple[int, float]]:
     return out
 
 
-def is_split(vol: dict[int, float], j: int, n: float) -> tuple[bool, float, float]:
+def is_split(vol: dict[int, float], j: int, n: float, limit: float = 5) -> tuple[bool, float, float]:
     """Ein Split ändert die gehandelten Stücke im selben Verhältnis, der Umsatz in Euro bleibt etwa gleich. Bei einem Kurssturz vervielfacht er sich.
     Rückgabe: Urteil, Umsatz danach und Umsatz am Tag selbst, jeweils im Verhältnis zu vorher (Split: beides nahe 1).
     Ohne regelmäßigen Handel lässt sich das nicht unterscheiden, dann bleibt der Kurs, wie er ist."""
@@ -149,7 +149,7 @@ def is_split(vol: dict[int, float], j: int, n: float) -> tuple[bool, float, floa
         return False, 0, 0
     b = median(before) * n
     x, y = median(after) / b, vol.get(j, 0) / b
-    return 0.4 < x < 4 and y < 5, x, y
+    return 0.1 < x < 4 and y < limit, x, y
 
 
 def rsi(c: list[float], n: int = 14) -> float | None:
@@ -254,7 +254,7 @@ class Build:
             for s in candles([f"{mic}:{isin}"], self.key, "c,v", **{"from": self.days[a], "to": self.days[b]}):
                 for t, _, v in s["candles"]:
                     vol[self.at.get(day_of(t), -1)] = v or 0
-            found.append((j, n, *is_split(vol, j, n)))
+            found.append((j, n, *is_split(vol, j, n, 99 if isin.startswith("JP") else 5)))  # Tokio begrenzt Tagesverluste, dort halbiert sich nur ein Split
         up = [n > 1 for _, n, yes, *_ in found if yes]
         odd = len(up) > 2 or len(set(up)) > 1  # hin und zurück oder mehr als zwei: ein Zockerwert, keine Splits
         for j, n, yes, x, y in found:
