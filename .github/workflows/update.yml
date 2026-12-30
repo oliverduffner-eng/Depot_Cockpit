@@ -22,37 +22,36 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      hist: ${{ steps.kurse.outputs.hist }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Kursverlauf laden (gerechnet von tageskurse.yml)
+        uses: actions/cache/restore@v4
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: scripts/requirements.txt
+          path: verlauf
+          key: verlauf-neuester
+          restore-keys: verlauf-
 
-      - name: Pakete installieren
-        run: pip install -r scripts/requirements.txt
-
-      - name: Kurse und Kennzahlen holen
-        run: python scripts/fetch.py
+      - name: Kurse holen und zusammenstellen
+        id: kurse
+        run: python3 scripts/fetch.py
         env:
           PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          SPARCERO_KEY: ${{ secrets.SPARCERO_KEY }}  # optional: Kurse für alle Wertpapiere nach ISIN
-          COINGECKO_KEY: ${{ secrets.COINGECKO_KEY }}  # optional: Kurse für die 1.000 größten Coins
+          SPARCERO_KEY: ${{ secrets.SPARCERO_KEY }}  # Kurse für alle Wertpapiere nach ISIN
+          COINGECKO_KEY: ${{ secrets.COINGECKO_KEY }}  # Kurse für die 1.000 größten Coins
 
-      - name: Tagesstand sichern (einmal pro Tag, hält den Zeitplan aktiv)
+      - name: Tagesstand eintragen (einmal am Tag, sonst schaltet GitHub den Zeitplan nach 60 Tagen ab)
         run: |
-          last=$(git log -1 --format=%cd --date=short -- data/market.json 2>/dev/null || true)
           today=$(date -u +%F)
-          keys_new=$(python3 -c "import json;print(sorted(json.load(open('site/data/market.json'))['q']))")
-          keys_old=$(python3 -c "import json;print(sorted(json.load(open('data/market.json'))['q']))" 2>/dev/null || true)
-          if [ "$last" != "$today" ] || [ "$keys_new" != "$keys_old" ]; then
+          if [ "$(git log -1 --format=%cd --date=short -- data/stand.json 2>/dev/null)" != "$today" ]; then
             mkdir -p data
-            cp site/data/market.json data/market.json
+            python3 -c "import json;m=json.load(open('site/data/market.json'));print(json.dumps({'updated':m['updated'],'wertpapiere':m.get('euN'),'coins':len(m.get('coins') or {}),'verlauf':(m.get('h') or {}).get('d',[None])[-1]}))" > data/stand.json
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/market.json
+            git add data/stand.json
             git commit -m "Tagesstand $today [skip ci]" || exit 0
             git push || echo "Push nicht möglich – Stand wird trotzdem veröffentlicht."
           fi
@@ -82,7 +81,7 @@ jobs:
 
   # Stellt den Timer für den nächsten Abruf, auch wenn dieser Lauf gescheitert ist (siehe takt.yml)
   takt:
-    needs: deploy
+    needs: [build, deploy]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -92,3 +91,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run takt.yml -R "$GITHUB_REPOSITORY"
+
+      - name: Nach Börsenschluss den Verlauf neu rechnen lassen
+        if: always() && needs.build.outputs.hist == 'alt'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          letzter=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tageskurse.yml -L 1 --json createdAt -q '.[0].createdAt // "2020-01-01"')
+          alter=$(( ( $(date +%s) - $(date -d "$letzter" +%s) ) / 60 ))
+          echo "Letzter Lauf der Tageskurse vor $alter Minuten."
+          # Nach einem Fehlschlag frühestens zwei Stunden später noch einmal
+          if [ "$alter" -ge 120 ]; then gh workflow run tageskurse.yml -R "$GITHUB_REPOSITORY"; fi

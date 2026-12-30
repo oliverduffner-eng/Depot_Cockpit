@@ -8,8 +8,10 @@ niemand dafür bezahlt; der Hinweis „Data by Sparcero“ muss sichtbar sein (s
 Läuft nur, wenn der Schlüssel als GitHub-Secret SPARCERO_KEY hinterlegt ist. Ohne Schlüssel passiert nichts.
 Ergebnis: site/data/eu/<Land>.json = {"d": "2026-12-29", "p": {"US0231351067": [256.4, 0]}}
           (Kurs in EUR, Alter in Tagen vor d). Das Cockpit lädt nur die Länder, die es braucht.
+          Ein drittes Feld 1 heißt: Kurs in Prozent vom Nennwert (Anleihen), das rechnet das Cockpit um.
+Dazu für market.json: die Indizes (ETFs) sowie Gold und Silber je Unze.
 Die Quelle enthält nur die letzten Handelstage. Wird ein Wert länger nicht gehandelt, bleibt sein letzter Kurs
-aus dem vorigen Stand bis zu KEEP Tage stehen. Anleihen stehen in Prozent vom Nennwert, das rechnet das Cockpit um.
+aus dem vorigen Stand bis zu KEEP Tage stehen.
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 URL = "https://mifid.sparcero.com/api/1.0/files/last-prices.jsonl.gz"
@@ -35,6 +37,15 @@ ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 DE = {"XETR", "TGAT", "XHAM", "LSSI", "XMUN", "XFRA", "XSTU", "XDUS", "XHAN", "XBER"}
 MAX_AGE = 10  # Tage, so alt darf ein Kurs in der Quelle höchstens sein
 KEEP = 30  # Tage, so lange bleibt der letzte Kurs ohne neuen Handel stehen
+OZ = 31.1034768
+GOLD = "DE000A0S9GB0"  # Xetra-Gold: ein Anteil ist 1 Gramm
+SILVER = "JE00B1VS3333"  # WisdomTree Physical Silver
+INDEX = {"SPX": ("IE00B5BMR087", "USD"), "NDX": ("IE00B53SZB19", "USD"), "DAX": ("DE0005933931", "EUR")}  # iShares Core S&P 500, Nasdaq 100, Core DAX
+
+
+def silver_oz(day: str) -> float:
+    """Unzen Silber je Anteil: Stand laut Anbieter 0,907993277 am 18.12.2026, Gebühr 0,49 % im Jahr."""
+    return 0.907993277 * (1 - 0.0049) ** ((date.fromisoformat(day) - date(2026, 12, 18)).days / 365)
 
 
 def say(kind: str, text: str) -> None:
@@ -54,17 +65,22 @@ def certificate(isin: str, mics: set[str]) -> bool:
     return not (mics & {"XETR", "TGAT"} or (isin[5:7] in ("DK", "DW") and mics & {"XHAM", "XHAN"}))
 
 
-def pick(venues: dict, now: float) -> tuple[float, float] | None:
-    """Neuester Euro-Kurs, deutsche Handelsplätze zuerst. Ein Ausreißer am selben Tag wird übergangen."""
-    c = []
+def pick(venues: dict, now: float) -> tuple[float, float, bool] | None:
+    """Neuester Kurs in Euro mit Zeitpunkt, deutsche Handelsplätze zuerst. Ein Ausreißer am selben Tag wird übergangen.
+    Anleihen stehen ohne Währung und mit unit=percent in Prozent vom Nennwert. Gibt es so einen Kurs, gilt er (drittes Feld)."""
+    eur, pct = [], []
     for mic, curs in venues.items():
-        x = curs.get("EUR") if isinstance(curs, dict) else None
-        try:
-            p, t = float(x["p"]), float(x["t"])
-        except (TypeError, KeyError, ValueError):
-            continue
-        if p > 0 and now - MAX_AGE * 86400 <= t <= now + 3600:
-            c.append((mic in DE, t, p))
+        for cur, x in curs.items() if isinstance(curs, dict) else ():
+            percent = isinstance(x, dict) and x.get("unit") == "percent"
+            if not percent and cur != "EUR":
+                continue
+            try:
+                p, t = float(x["p"]), float(x["t"])
+            except (TypeError, KeyError, ValueError):
+                continue
+            if p > 0 and now - MAX_AGE * 86400 <= t <= now + 3600:
+                (pct if percent else eur).append((mic in DE, t, p))
+    c = pct or eur
     if not c:
         return None
     if any(x[0] for x in c):
@@ -74,8 +90,8 @@ def pick(venues: dict, now: float) -> tuple[float, float] | None:
     mid = sorted(day)[len(day) // 2]
     for _, t, p in c:
         if len(day) < 3 or abs(p / mid - 1) <= 0.1:
-            return p, t
-    return c[0][2], c[0][1]
+            return p, t, bool(pct)
+    return c[0][2], c[0][1], bool(pct)
 
 
 def entries(obj):
@@ -114,10 +130,10 @@ def build(lines, now: float) -> tuple[dict[str, dict], float, set[str]]:
             r = pick(venues, now)
             if not r:
                 continue
-            p, t = r
+            p, t, percent = r
             newest = max(newest, t)
             age = max(0, (today - datetime.fromtimestamp(t, timezone.utc).date()).days)
-            out.setdefault(isin[:2], {})[isin] = [float(f"{p:.6g}"), age]
+            out.setdefault(isin[:2], {})[isin] = [float(f"{p:.6g}"), age] + ([1] if percent else [])
     return out, newest, drop
 
 
@@ -142,22 +158,25 @@ def download(key: str, url: str = URL) -> io.TextIOBase:
     return io.StringIO(raw.decode("utf-8"))
 
 
-def previous() -> tuple[dict, dict[str, dict]]:
-    """Zuletzt veröffentlichter Stand: die Felder aus market.json und die Länderdateien."""
+def page(name: str) -> bytes:
+    """Datei von der zuletzt veröffentlichten Seite. Ohne PAGES_URL (lokal) gibt es keine."""
     base = os.environ.get("PAGES_URL", "").rstrip("/")
     if not base:
-        return {}, {}
+        raise FileNotFoundError("PAGES_URL fehlt")
+    with urllib.request.urlopen(f"{base}/data/{name}?t={int(time.time())}", timeout=30) as r:  # noqa: S310
+        return r.read()
 
-    def get(name: str):
-        with urllib.request.urlopen(f"{base}/data/{name}?t={int(time.time())}", timeout=20) as r:  # noqa: S310
-            return json.load(r)
 
+def previous() -> tuple[dict, dict[str, dict]]:
+    """Zuletzt veröffentlichter Stand: die Felder aus market.json und die Länderdateien."""
     try:
-        old = get("market.json")
+        old = json.loads(page("market.json"))
         cc = list(old.get("eu") or {})
         with ThreadPoolExecutor(8) as ex:
-            files = dict(zip(cc, ex.map(lambda c: get(f"eu/{c}.json"), cc)))
-        return {k: old[k] for k in ("eu", "euT", "euN") if k in old}, files
+            files = dict(zip(cc, ex.map(lambda c: json.loads(page(f"eu/{c}.json")), cc)))
+        return {k: old[k] for k in ("eu", "euT", "euN", "px", "metal") if k in old}, files
+    except FileNotFoundError:
+        return {}, {}
     except Exception as e:  # noqa: BLE001
         say("warning", f"Voriger Stand nicht lesbar: {type(e).__name__}: {e}")
         return {}, {}
@@ -169,15 +188,33 @@ def carry(by: dict[str, dict], old: dict[str, dict], now: float, drop: set[str])
     n = 0
     for cc, f in old.items():
         gone = (today - date.fromisoformat(f["d"])).days
-        for isin, (px, age) in f["p"].items():
+        for isin, (px, age, *pct) in f["p"].items():
             if 0 <= gone + age <= KEEP and isin not in by.get(cc, {}) and isin not in drop:
-                by.setdefault(cc, {})[isin] = [px, gone + age]
+                by.setdefault(cc, {})[isin] = [px, gone + age, *pct]
                 n += 1
     return n
 
 
+def always(by: dict[str, dict], now: float) -> dict:
+    """Was jedes Cockpit braucht: px = Kurse der Index-ETFs mit Datum, metal = Gold und Silber in Euro je Unze."""
+    today = datetime.fromtimestamp(now, timezone.utc).date()
+
+    def at(isin: str) -> list | None:
+        x = by.get(isin[:2], {}).get(isin)
+        return [x[0], (today - timedelta(days=x[1])).isoformat()] if x else None
+
+    out: dict = {"px": {i: at(i) for i, _ in INDEX.values() if at(i)}}
+    g, s = at(GOLD), at(SILVER)
+    if g and s:
+        out["metal"] = {"gold": round(g[0] * OZ, 2), "silver": round(s[0] / silver_oz(s[1]), 3), "d": min(g[1], s[1])}
+    miss = [i for i in (GOLD, SILVER, *(i for i, _ in INDEX.values())) if not at(i)]
+    if miss:
+        say("warning", f"Ohne Kurs: {', '.join(miss)}")
+    return out
+
+
 def prices(now: float | None = None) -> dict:
-    """Felder für market.json: eu = Kennung je Land, euT = jüngster Kurs, euN = Anzahl."""
+    """Felder für market.json: eu = Kennung je Land, euT = jüngster Kurs, euN = Anzahl, dazu px und metal (always)."""
     key = os.environ.get("SPARCERO_KEY", "").strip()
     if not key:
         say("notice", "Kein Schlüssel hinterlegt, übersprungen.")
@@ -200,26 +237,18 @@ def prices(now: float | None = None) -> dict:
     t = datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     say("notice", f"{n} Werte gehandelt, dazu {kept} mit älterem Kurs aus dem vorigen Stand ({sum(len(f['p']) for f in old.values())} Werte), aus {len(idx)} Ländern. {len(drop)} Zertifikate weggelassen. Jüngster Kurs {t}.\n"
         f"Größte Dateien: {', '.join(f'{cc} {len(by[cc])}' for cc in top)}")
-    return {"eu": idx, "euT": t, "euN": n + kept}
+    check(by)
+    return {"eu": idx, "euT": t, "euN": n + kept, **always(by, now)}
 
 
-def compare(isins: dict[str, str], eur: dict[str, float]) -> None:
-    """Kontrolle nach jedem Lauf: Werte aus isin-map.txt gegen den bisherigen Kurs, dazu eine Stichprobe bekannter Werte."""
-    have: dict[str, list] = {}
-    for f in OUT.glob("*.json"):
-        have.update(json.loads(f.read_text(encoding="utf-8"))["p"])
-    live = {i: s for i, s in isins.items() if ISIN.match(i) and s in eur}
-    now = {s for i, s in live.items() if i in have}  # nach einem Umtausch führt auch die neue ISIN zum Kürzel
-    miss = [f"{i} ({s})" for i, s in live.items() if s not in now]
-    off = [f"{i} ({s}) {have[i][0]} statt {eur[s]:.4g}, {have[i][1]} Tage alt"
-           for i, s in live.items() if i in have and abs(have[i][0] / eur[s] - 1) > 0.03]
-    say("notice", f"Abgleich: {len(set(live.values())) - len(miss)} von {len(set(live.values()))} laufenden Werten gefunden.\n"
-        f"Fehlen: {', '.join(miss) or 'keine'}\nMehr als 3 % Abweichung: {'; '.join(off) or 'keine'}")
+def check(by: dict[str, dict]) -> None:
+    """Kontrolle nach jedem Lauf: Gibt es für bekannte Aktien, ETFs, Fonds und Anleihen einen Kurs?"""
     probe = [x.split(None, 1) for x in (ROOT / "config" / "stichprobe.txt").read_text(encoding="utf-8").splitlines() if ISIN.match(x[:12])]
-    miss = [f"{i} {n}" for i, n in probe if i not in have]
+    have = {i: by.get(i[:2], {}).get(i) for i, _ in probe}
+    miss = [f"{i} {n}" for i, n in probe if not have[i]]
     say("warning" if len(miss) > len(probe) / 10 else "notice", f"Stichprobe: {len(probe) - len(miss)} von {len(probe)} bekannten Werten gefunden.\n"
-        f"Fehlen: {', '.join(miss) or 'keine'}\nÄlter als 3 Tage: {', '.join(f'{n} ({have[i][1]})' for i, n in probe if i in have and have[i][1] > 3) or 'keine'}")
-    say("notice", "Kurse der Stichprobe in EUR: " + "; ".join(f"{n} {have[i][0]}" for i, n in probe if i in have))
+        f"Fehlen: {', '.join(miss) or 'keine'}\nÄlter als 3 Tage: {', '.join(f'{n} ({have[i][1]})' for i, n in probe if have[i] and have[i][1] > 3) or 'keine'}")
+    say("notice", "Kurse der Stichprobe in EUR: " + "; ".join(f"{n} {have[i][0]}{' %' if have[i][2:] else ''}" for i, n in probe if have[i]))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ Ergebnis im Ordner verlauf/ (liegt im Zwischenspeicher von GitHub, nicht im Repo
                  Indizes "SPX", "NDX" (in Dollar) und "DAX", gemessen an ETFs.
   meta.json      Handelstage und Wochen (jeweils Montag) zu den Reihen, Kennung und Anzahl
   isins.json, krypto.json  Gedächtnis für den nächsten Lauf
-Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung der Aktie (US-Aktien in Dollar) und stehen umgerechnet
-zum letzten Wechselkurs in Euro. So stimmt der Abstand zur 200-Tage-Linie mit dem überein, was andere Seiten zeigen.
+Alle Reihen stehen in Euro. Die Kennzahlen rechnen in der Heimatwährung (US-Aktien, Gold und Silber in Dollar) und stehen umgerechnet
+zum letzten Wechselkurs (meta.json, Feld fx) in Euro. So stimmt der Abstand zur 200-Tage-Linie mit dem überein, was andere Seiten zeigen.
 Splits werden erkannt und herausgerechnet, einzelne Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 import coins
 import eu
-from eu import say
+from eu import GOLD, INDEX, OZ, SILVER, say, silver_oz
 
 CANDLES = "https://mifid.sparcero.com/api/1.0/cgi/candles/"
 CHART = "https://api.coingecko.com/api/v3/coins/{}/market_chart?vs_currency=eur&days=365"
@@ -46,10 +46,6 @@ FACHER = 4096  # so viele Dateien, damit ein Depot nur kleine Teile lädt
 # Reihenfolge der Börsen: Tradegate zuerst, weil der Schluss um 22 Uhr auch für US-Aktien passt
 ORDER = ["TGAT", "XETR", "LSSI", "XHAM", "XSTU", "XFRA", "XMUN", "XDUS", "XHAN"]
 CALENDAR = ["IE00B4L5Y983", "DE0007164600", "US67066G1040", "US0378331005", "DE0008404005"]
-OZ = 31.1034768
-GOLD = "DE000A0S9GB0"  # Xetra-Gold: ein Anteil ist 1 Gramm
-SILVER = "JE00B1VS3333"  # WisdomTree Physical Silver
-INDEX = {"SPX": ("IE00B5BMR087", "USD"), "NDX": ("IE00B53SZB19", "USD"), "DAX": ("DE0005933931", "EUR")}  # iShares Core S&P 500, Nasdaq 100, Core DAX
 # Neue ISIN -> alte ISIN nach Umfirmierung oder Umtausch 1:1. Der alte Verlauf wird vorn angehängt, wenn die Kurse zusammenpassen.
 SUCC = {"CH1499059983": "CH0012032048", "DE000FRE5EN2": "DE0005785604", "US30233Q1085": "US30231G1022", "BMG162371022": "CA11271J1075"}
 HOME = {**dict.fromkeys(("US", "KY", "BM", "VG", "MH", "PA", "LR", "PR"), "USD"), "CA": "CAD", "GB": "GBP", "GG": "GBP", "JE": "GBP", "IM": "GBP", "CH": "CHF", "LI": "CHF",
@@ -59,11 +55,6 @@ ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
 SPLITS = (2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
 STAT = {"n": 0, "bytes": 0, "left": "", "leftB": ""}
 LOCK = threading.Lock()
-
-
-def silver_oz(day: str) -> float:
-    """Unzen Silber je Anteil: Stand laut Anbieter 0,907993277 am 18.12.2026, Gebühr 0,49 % im Jahr."""
-    return 0.907993277 * (1 - 0.0049) ** ((date.fromisoformat(day) - date(2026, 12, 18)).days / 365)
 
 
 def expected(now: datetime | None = None) -> str:
@@ -313,7 +304,7 @@ def extras(b: Build) -> dict[str, list]:
     got, _, _ = b.closes([(GOLD, ["XETR", "TGAT", "XSTU"]), (SILVER, ["XETR", "TGAT", "XSTU"])])
     gold = [v * OZ if v else None for v in clean(got[GOLD])]
     silver = [v / silver_oz(d) if v else None for v, d in zip(clean(got[SILVER]), b.days)]
-    out = {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end))}
+    out = {k: e for k, c in (("XAU", gold), ("XAG", silver)) if (e := entry(c, b.week_end, b.fx.get("USD")))}
     got, _, _ = b.closes([(i, ["XETR", "TGAT", "XSTU"]) for i, _ in INDEX.values()])
     for k, (isin, cur) in INDEX.items():
         fx = b.fx.get(cur) or [1.0] * len(b.days)
@@ -431,7 +422,7 @@ def main(limit: int | None = None) -> int:
         raw = json.dumps(x, separators=(",", ":"))
         size += len(raw)
         (new / "h" / f"{f}.json").write_text(raw, encoding="utf-8")
-    meta = {"v": datetime.now(timezone.utc).strftime("%y%m%d%H%M"), "ask": ask, "n": n, "f": FACHER, "d": b.days[-90:], "w": b.weeks}
+    meta = {"v": datetime.now(timezone.utc).strftime("%y%m%d%H%M"), "ask": ask, "n": n, "f": FACHER, "d": b.days[-90:], "w": b.weeks, "fx": {c: g5(v[-1]) for c, v in sorted(b.fx.items())}}
     (new / "meta.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
     (new / "isins.json").write_text(json.dumps({i: uni[i] for i in data if i in uni}, separators=(",", ":")), encoding="utf-8")
     (new / "krypto.json").write_text(json.dumps(state, separators=(",", ":")), encoding="utf-8")

@@ -1,12 +1,14 @@
 name: Tageskurse
 
 # Einmal je Handelstag nach Börsenschluss: Schlusskurse aller Wertpapiere, Verlauf und Kennzahlen (scripts/hist.py).
-# Das Ergebnis liegt im Zwischenspeicher von GitHub, update.yml veröffentlicht es beim nächsten Kursabruf.
+# Den Start übernimmt update.yml, sobald ein neuer Handelstag fertig ist (frühestens 23 Uhr).
+# Das Ergebnis liegt im Zwischenspeicher von GitHub. Danach startet ein Kursabruf und veröffentlicht es.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: tageskurse
@@ -32,14 +34,13 @@ jobs:
           SPARCERO_KEY: ${{ secrets.SPARCERO_KEY }}
           COINGECKO_KEY: ${{ secrets.COINGECKO_KEY }}
 
-      - name: Vergleich mit den bisherigen Kursen (nur bis zur Umstellung)
-        continue-on-error: true
-        run: python3 scripts/vergleich.py
-        env:
-          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-
       - name: Stand sichern
         uses: actions/cache/save@v4
         with:
           path: verlauf
           key: verlauf-${{ github.run_id }}
+
+      - name: Veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml -R "$GITHUB_REPOSITORY"

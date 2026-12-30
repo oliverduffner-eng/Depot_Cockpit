@@ -9,32 +9,29 @@ Kostenloses Dashboard für das eigene Vermögen: mehrere Depots, Krypto, Konten,
 | Übersicht | Gesamtvermögen, Kurve, Aufteilung |
 | Bestand | Alle Positionen, Konten und Werte in einer Liste, Details beim Antippen |
 | Verlauf | Wertentwicklung, Dividenden und Zinsen |
-| Markt | Ampel, VIX, Watchlist, Indizes |
+| Markt | Ampel, Schwankung, Watchlist, Indizes, Gold und Silber |
 | Daten | Der einzige Ort zum Hochladen, Eintragen und Ändern |
 
 ## So funktioniert es
 
 | Teil | Wo | Was |
 |---|---|---|
-| Kurse und Kennzahlen | `scripts/fetch.py`, läuft per GitHub Action | Holt Kurse von Yahoo Finance, rechnet 200-Tage-Linie, RSI, 52-Wochen-Spanne, VIX, DAX, S&P 500, Gold, Silber und Wechselkurse. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
-| Kurse nach ISIN | `scripts/eu.py` | Rund 66.000 Aktien, ETFs, Fonds und Anleihen in Euro, Quelle Sparcero. |
-| Krypto | `scripts/coins.py` | Die 1.000 größten Coins in Euro, Quelle CoinGecko. |
-| Kürzel | `config/symbols.txt` | Liste der Aktien/ETFs, für die Kurse geholt werden. Nur Kürzel, keine Beträge. |
-| Dashboard | `site/index.html` | Wird auf GitHub Pages veröffentlicht. Liest `data/market.json`. |
-| Deine Bestände | nur im Browser | Stückzahlen, Einstände, Depots, Edelmetall und Watchlist-Marken liegen im Speicher des Browsers, nicht im Repo. Übertragen auf ein anderes Gerät: unter „Daten“ sichern und dort einspielen. |
+| Kurse der Wertpapiere | `scripts/eu.py` | Rund 70.000 Aktien, ETFs, Fonds und Anleihen nach ISIN in Euro, dazu Gold, Silber und Indizes. Quelle Sparcero (EU-Börsen, 15 Minuten verzögert). |
+| Krypto | `scripts/coins.py` | Die 1.000 größten Coins in Euro. Quelle CoinGecko. |
+| Verlauf und Kennzahlen | `scripts/hist.py` | Tageskurse ab September 2025, 50- und 200-Tage-Linie, RSI, 52-Wochen-Spanne. Einmal je Handelstag nach Börsenschluss. |
+| Zusammenstellen | `scripts/fetch.py` | Holt die Kurse, ergänzt die Wechselkurse der EZB und schreibt alles nach `site/data/`. Werktags von 8 bis 23 Uhr etwa alle 30 Minuten, sonst alle drei Stunden. |
+| Dashboard | `site/index.html` | Wird auf GitHub Pages veröffentlicht und lädt nur die Kurse, die es braucht. |
+| Deine Bestände | nur im Browser | Stückzahlen, Kaufpreise, Depots, Edelmetall und Watchlist liegen im Speicher des Browsers, nicht im Repo. Übertragen auf ein anderes Gerät: unter „Daten“ sichern und dort hochladen. |
+
+Neue Aktien muss niemand anmelden: Mit der ISIN kommt der Kurs von selbst, bei Krypto reicht der Name.
 
 ## Einmalig einrichten
 
-1. **Settings → Pages → Source: „GitHub Actions“** wählen.
-2. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.
+1. **Schlüssel der beiden Kursquellen** anlegen und als Secret hinterlegen (Tabelle unten).
+2. **Settings → Pages → Source: „GitHub Actions“** wählen.
+3. **Actions → „Tageskurse“ → „Run workflow“** einmal starten. Das dauert etwa zehn Minuten und startet danach den Kursabruf.
+4. **Settings → Environments → takt → Wait timer: 25 → „Save protection rules“**. Damit holt GitHub die Kurse etwa alle 30 Minuten statt nur wenige Male am Tag.
    (Die Umgebung „takt“ entsteht beim ersten Lauf von selbst.)
-3. **Actions → „Kurse aktualisieren“ → „Run workflow“** einmal starten (danach läuft es automatisch).
-
-## Neues Kürzel hinzufügen
-
-`config/symbols.txt` öffnen → Stift-Symbol → Kürzel in eine neue Zeile → „Commit changes“. Nach etwa zwei Minuten sind die Kurse auf der Seite.
-
-Format wie bei Yahoo Finance: `GOOGL` (USA), `SAP.DE` (Xetra), `MC.PA` (Paris), `BUR.L` (London), `NESN.SW` (Schweiz).
 
 ## Schlüssel der Kursquellen
 
@@ -49,6 +46,7 @@ Ob alles ankommt, steht nach jedem Lauf unter **Actions → „Kurse aktualisier
 
 ## Hinweise
 
-- Yahoo-Daten sind inoffiziell und leicht verzögert. Fällt Yahoo aus, versucht das Skript Stooq.
-- Gold und Silber sind Future-Kurse (GC=F, SI=F), sehr nah am Spotpreis.
+- Die Indizes sind an ETFs gemessen (iShares Core S&P 500, iShares Nasdaq 100, iShares Core DAX), denn deren Kurse sind frei nutzbar.
+- Den VIX darf eine offene Seite nur mit Vertrag der Börse Cboe zeigen. Das Cockpit rechnet stattdessen die tatsächliche Schwankung des S&P 500 aus und verlinkt den VIX.
+- Gold kommt aus dem Kurs von Xetra-Gold (ein Anteil ist ein Gramm), Silber aus WisdomTree Physical Silver.
 - Keine Anlageberatung. Die Signale beschreiben nur Kurse, Linien und eigene Marken.

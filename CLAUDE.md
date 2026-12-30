@@ -21,41 +21,56 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 
 - `site/index.html` – das komplette Dashboard (eine Datei, kein Build). Läuft auf GitHub Pages:
   https://oliverduffner-eng.github.io/Depot_Cockpit/
-  Reihenfolge im Skript: Grundfunktionen, Beispieldaten, Werte/Signale, Speichern und Kursdatei, `calc()`/`holdings()`, Ansichten
+  Reihenfolge im Skript: Grundfunktionen, Beispieldaten, Werte/Signale, Speichern und Kursdateien, `calc()`/`holdings()`, Ansichten
   (`vOver`, `vBestand`, `INFO` = Detailfenster, `vVerlauf`, `vErtr`, `vMarkt`), Verlauf rechnen, `vDaten`, Formulare, Parser, Import, Bedienung.
 - Adressen: `#uebersicht`, `#bestand`, `#bestand/<art>` (aktien, etfs, krypto, edelmetall, konten, vorsorge …), `#bestand/d:<depotId>`,
   `#verlauf`, `#verlauf/ertraege`, `#markt`, `#daten`. Alte Reiter leiten um (`OLD` in `route()`).
-- `scripts/fetch.py` – holt Kurse über yfinance (Ersatz: Stooq) und schreibt `site/data/market.json`:
-  Kurs, Vortag, 50/200-Tage-Linie, RSI 14, 52-Wochen-Hoch/Tief, 90-Tage-Verlauf, Währung; dazu
-  Wechselkurse (EUR je Fremdwährung). Indizes, VIX, Gold (GC=F), Silber (SI=F) immer dabei.
+- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm.
+
+### Kurse (seit 30.12.2026 ohne Yahoo, für alle Besucher erlaubt)
+
+Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (`hk()`), dazu `XAU`, `XAG` (je Unze), `SPX`, `NDX`, `DAX`.
+
+- `scripts/fetch.py` – stellt bei jedem Lauf `site/data/` zusammen: ruft `eu.py` und `coins.py` auf, holt die Wechselkurse der EZB (`fx` = EUR je Einheit),
+  kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
 - `scripts/eu.py` – Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro, Quelle Sparcero (sammelt die 15 Minuten verzögerten
-  Pflichtdaten der EU-Börsen). Läuft seit 29.12.2026, Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 66.000 Werte aus 77 Ländern.
+  Pflichtdaten der EU-Börsen), Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 70.000 Werte aus 78 Ländern.
   Zeilenformat der Sammeldatei: `{"ISIN":…,"prices":{Börse:{Währung:{p,t}}}}`, nur die letzten Handelstage. Ohne neuen Handel bleibt der letzte Kurs aus dem
   vorigen Stand bis zu 30 Tage stehen (`carry()`), bei Ausfall der ganze vorige Stand. Nur Börsen für Privatanleger (`DE`), kein Blockhandel (XIGG), keine Eurex.
-  Schreibt `site/data/eu/<Land>.json` und `eu`/`euT`/`euN` in `market.json`. Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]`), Yahoo-Kurse haben
-  bisher Vorrang (`eff()`). Der sichtbare Hinweis „Data by Sparcero“ in der Fußzeile ist Bedingung, ebenso: niemals Geld für die Kurse verlangen.
-  Kontrolle: Meldungen am Lauf (`say()`), Abgleich mit `isin-map.txt` und Stichprobe `config/stichprobe.txt` (`compare()`). Lesen ohne Protokoll:
+  Schreibt `site/data/eu/<Land>.json` und in `market.json` `eu`/`euT`/`euN`, `px` (Index-ETFs) und `metal` (Gold aus Xetra-Gold, Silber aus WisdomTree Physical
+  Silver mit fallendem Anspruch, `silver_oz()`). Das Cockpit lädt je Land eine Datei (`loadEU()`, `EU[isin]` = [Kurs, Datum, 1 = Prozent]).
+  Der sichtbare Hinweis „Data by Sparcero“ in der Fußzeile ist Bedingung, ebenso: niemals Geld für die Kurse verlangen.
+  Kontrolle: Meldungen am Lauf (`say()`), Stichprobe `config/stichprobe.txt` (`check()`). Lesen ohne Protokoll:
   `gh api repos/$R/check-runs/<build-Job>/annotations`.
-- **Anleihen** stehen dort in Prozent vom Nennwert. `isBond()` erkennt sie an Art, ISIN oder Name, `bondPx()` rechnet um (Nennwert je Stück 1, 100 oder 1.000 aus dem
-  Kaufpreis). Fremdwährung (`bondFx()`): Es bleibt beim Kurs aus der Datei. `eff().pc` = Kurs in Prozent, Stop und Ziel gelten dann auch in Prozent.
+- `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
+  gebraucht rund 4.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
+  Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile).
+- `scripts/hist.py` – einmal je Handelstag nach 23 Uhr (`tageskurse.yml`): Tagesschlusskurse aller Werte ab 8.9.2025 von Sparcero (`/cgi/candles/`, je 100 Werte
+  ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Stückzahl erkannt (`is_split()`),
+  Ausreißer übergangen, bei neuer ISIN wird der alte Verlauf angehängt (`SUCC`, von Hand pflegen). Kennzahlen rechnen in der Heimatwährung (`HOME`, US-Aktien,
+  Gold und Silber in Dollar) und stehen in Euro zum Kurs `meta.fx`; im Cockpit bringt `ind()` sie auf den heutigen Kurs. Damit stimmt der Abstand zur 200-Tage-Linie
+  mit anderen Seiten überein (geprüft gegen Yahoo: Abweichung meist unter 0,5 Punkte). Krypto: ein Jahr von CoinGecko einmal je Coin, danach schreibt das Skript fort.
+  Ergebnis: Ordner `verlauf/` im Zwischenspeicher von GitHub (`actions/cache`, nicht im Repo), 4.096 kleine Dateien `h/<Fach>.json`, zusammen gut 50 MB.
+  Das Cockpit lädt nur die Fächer, die es braucht (`fach()`, `loadH()`, gleiche Rechnung wie in Python). Fehlt der Zwischenspeicher, rechnet der nächste Lauf neu.
+- **VIX und Indexstände:** keine frei nutzbare Quelle gefunden. Den VIX gibt Cboe für eine offene Seite nur mit Vertrag heraus (Preisliste: 300 $ im Monat), Google verbietet
+  die Weitergabe seiner Kurse, FRED und Yahoo sind nur für die eigene Nutzung. Deshalb: Indizes an ETFs (`IDXP`), statt VIX die Schwankung des S&P 500 über 21 Handelstage (`vol30()`), dazu ein Link und das Feld von Hand.
+- **Anleihen** stehen in Prozent vom Nennwert. `pctPos()` erkennt sie am dritten Feld im Kurs oder an Art, ISIN, Name (`isBond()`), `bondPx()` rechnet um (Nennwert je Stück 1, 100
+  oder 1.000 aus dem Kaufpreis). Fremdwährung (`bondFx()`): Es bleibt beim Kurs aus der Datei. `eff().pc` = Kurs in Prozent, Stop und Ziel gelten dann auch in Prozent.
 - **Nur WKN in der Datei:** `wknIsin()` bildet für deutsche Papiere die ISIN (DE000 + WKN + Prüfziffer) und übernimmt sie, wenn es einen Kurs gibt. Für ausländische Papiere
   gibt es keine freie Zuordnung, dann steht „ISIN fehlt“ unter „Daten“.
-- `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
-  gebraucht rund 4.000, nicht kommerziell). Läuft seit 30.12.2026, Abweichung zu Yahoo bei acht Coins höchstens 0,3 %. Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinOf()`),
-  Yahoo hat bisher Vorrang. Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile, `#cgsrc`).
-- `config/symbols.txt` – Kürzel im Yahoo-Format (`GOOGL`, `SAP.DE`, `MC.PA`, `BUR.L`, `BTC-EUR`).
-- `config/isin-map.txt` – ISIN bzw. Krypto-Kürzel → Yahoo-Kürzel (`-` = nicht handelbar, Wert 0). Steht in `market.json` als `isin`;
-  Positionen ohne eigenes Kürzel nutzen es automatisch (`symOf()`), beim Import wird es übernommen. Dazu Verlauf für verkaufte Wertpapiere.
-- `site/data/history.json` – Wochenschlusskurse 6 Jahre (`w`, `p`, `cur`, `isin`), wird pro Lauf erzeugt bzw.
-  einmal täglich neu geholt (sonst von der Seite übernommen, `PAGES_URL`). Nicht im Repo eingecheckt.
-- `site/manifest.webmanifest`, `site/icons/` – App-Symbol (Ring mit kleinem Bullen; Alternative: Kurslinie mit Bulle) für den Home-Bildschirm.
-- `.github/workflows/update.yml` – werktags ca. alle 30 Min. (Minute 7 und 37, 6–21 Uhr UTC; GitHub verzögert oder lässt Läufe aus) und bei jedem Push: Kurse holen, einmal
-  täglich bzw. bei neuen Kürzeln `data/market.json` committen (hält den Zeitplan aktiv), Pages deployen.
+- **Alter Verlauf** (vor September 2025, aus der Yahoo-Zeit): Geräte, die das Cockpit schon bis 30.12.2026 genutzt haben, speichern ihn einmalig unter `localStorage['dc_h']`
+  (`grabOld()`, `PAST`), die Sicherung nimmt ihn mit (Feld `h`). `fetch.py` reicht die Datei `data/history.json` dafür bis 31.1.2027 weiter (`OLD_UNTIL`), danach
+  können `old_history()` und `grabOld()` weg. Für neue Nutzer beginnt die Kurve im September 2025.
 
-- `.github/workflows/takt.yml` – Taktgeber, weil GitHub die meisten geplanten Läufe auslässt (gemessen 1 bis 4 am Tag statt 32). Jeder Lauf von `update.yml` startet am Ende
+### Abläufe auf GitHub
+
+- `update.yml` – holt die Kurse, trägt einmal täglich `data/stand.json` ein (hält den Zeitplan aktiv) und veröffentlicht die Seite. Läuft bei jedem Push,
+  auf Zuruf und nach Zeitplan (GitHub verzögert oder lässt Läufe aus). Meldet `hist.py` über `hist=alt`, dass ein Handelstag fehlt, startet er `tageskurse.yml`.
+- `tageskurse.yml` – `hist.py`, danach ein Kursabruf zum Veröffentlichen. Nach einem Fehlschlag frühestens zwei Stunden später wieder.
+- `takt.yml` – Taktgeber, weil GitHub die meisten geplanten Läufe auslässt (gemessen 1 bis 4 am Tag statt 32). Jeder Lauf von `update.yml` startet am Ende
   `takt.yml`; das wartet die Zeit aus der Umgebung `takt` (Settings → Environments → Wait timer, 25 Minuten, nur vom Besitzer einstellbar) und startet den nächsten Abruf:
   werktags 8–23 Uhr jeden Takt, sonst alle 3 Stunden. Ohne Wartezeit hält der Takt an (Schutz vor Endlosschleife). Test: `gh workflow run takt.yml -f test=true`.
-  Stand 29.12.2026: Wartezeit 25 Minuten eingestellt, ganzer Umlauf geprüft. Achtung beim Testen: Jeder Push startet einen Abruf und damit den Timer neu.
+  Achtung beim Testen: Jeder Push startet einen Abruf und damit den Timer neu.
 
 ## Design
 
@@ -82,7 +97,8 @@ income:[{id,depot,d,name,isin,k:'div'|'zins'|'steuer',brutto,steuer}], other:[{i
 snap:[{d,f:2,v:{'D:<depotId>',G,S,'K:<kontoId>','V:<wertId>','X:K'},c:{…}}], tx:{<depotId>:{asOf,ev,sp,cf,nm,sy}},
 set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 
-- `px`/`cur` = manueller Kurs; Live-Kurs aus `market.json` hat Vorrang und wird in `cur` umgerechnet (`eff()`).
+- `px`/`cur` = manueller Kurs; der Live-Kurs hat Vorrang und wird in `cur` umgerechnet (`eff()`).
+- `sym` = Kürzel, nur noch für Krypto (`BTC` oder früher `BTC-EUR`). Alte Yahoo-Kürzel bei Wertpapieren stören nicht, zählen aber nicht mehr.
 - `cost` = Einstand gesamt in EUR. `other.cat==='kredit'` wird vom Gesamtvermögen abgezogen.
 - Konten: alles Geld auf Konten. `acc.depot` gesetzt = zählt beim Depot (`depCash()`), sonst frei (`accFree()`,
   Verlauf-Baustein `A`). Importe setzen das Verrechnungskonto des Depots (`setDepCash()`). Alte Daten (`depots[].cash`, `other` mit giro/tagesgeld)
@@ -102,8 +118,10 @@ set:{hcGold,hcSilver,vix,vixD,man:{USD,CHF,…,XAU,XAG}}}`
 - `tx[depotId]`: aus dem TR-Transaktionsexport. `ev`=[Datum, ISIN, ΔStück, ΔEinstand], `sp`=Splits [Datum, ISIN, Faktor],
   `cf`=[Datum, ΔKonto, ΔEinzahlung] (Einzahlung = CASH-Typen mit INBOUND/OUTBOUND/INPAYMENT/CARD_TRANSACTION …).
   Damit wird der Depotwert pro Woche aus Bestand × Wochenkurs (Splits zurückgerechnet) + Konto bestimmt; Einzahlungen = Netto-Zuflüsse.
-- Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant.
-- Wochenpunkte im Abstand bis 3 Tage zu einem Tagesstand entfallen. Einzelne Fehlwochen der Kursquelle glättet `loadHX()`. Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
+- Ohne `tx`: heutiger Bestand mit alten Kursen zurückgerechnet. Edelmetall ab Kaufdatum. Weitere Werte konstant. Fehlen einem Wert nur die Kurse vor September 2025
+  (neu im Depot, kein alter Verlauf gesichert), entwickelt er sich dort wie der Rest des Depots (`neu` in `modelFill()`).
+- `hxPx(Schlüssel, Woche)` liefert den Wochenkurs: ab September 2025 aus `h/`, davor aus `PAST`. Ein Split seit dem Sichern wird über die gemeinsamen Wochen ausgeglichen.
+- Wochenpunkte im Abstand bis 3 Tage zu einem Tagesstand entfallen. Rendite = Modified Dietz über die Zeitpunkte der Zuflüsse.
 
 ## Neue Version
 
@@ -139,22 +157,19 @@ Positionen, die in der Datei fehlen, werden genannt und ohne Haken entfernt (`go
 
 ## Testen
 
-Kein Netz zu Yahoo in der Sandbox. Am besten Playwright mit `/usr/bin/google-chrome`: alle Anfragen abfangen (`page.route`),
-`index.html`, `data/market.json` und eine `history.json` ausliefern, Bestand per `localStorage['dc_s']` vorgeben, dann die Ansichten
-über `location.hash` durchgehen (390 px und Desktop). Die Funktionen liegen global, `page.evaluate("calc()")` geht direkt.
-Nach Umbauten Summen, Verlauf und Importe gegen die vorige Version vergleichen. Echte Kurse prüfen:
-Workflow per `gh api …/actions/workflows/update.yml/dispatches` starten und `data/market.json` pullen.
+In der Sandbox sind die Kursquellen und die Seite gesperrt (nur WebFetch kommt an die Seite). Die Skripte prüft man mit einem nachgebauten Dienst (`http.server`),
+echte Kurse über einen Lauf auf GitHub und dessen Meldungen (Annotations). Das Cockpit am besten mit Playwright und `/usr/bin/google-chrome`: alle Anfragen abfangen
+(`page.route`), `index.html`, `data/market.json`, `data/eu/…` und `data/h/…` ausliefern, Bestand per `localStorage['dc_s']` vorgeben, dann die Ansichten über
+`location.hash` durchgehen (320, 390, 820 px und Desktop). Die Funktionen liegen global, `page.evaluate("calc()")` geht direkt.
+Nach Umbauten Summen, Verlauf und Importe gegen die vorige Version vergleichen.
 
 ## Offen
 
-- **Vor einer Freigabe für Fremde:**
-  1. Yahoo in der öffentlichen Fassung ersetzen (Yahoo-Daten sind nur für den Eigengebrauch gedacht): Verlauf ab September 2025 über `/cgi/eod/`,
-     Gold über Xetra-Gold (DE000A0S9GB0, 1 Stück = 1 g), Krypto über CoinGecko, Indizes über ETFs.
-     Rechtsgrundlage: MiFIR Art. 13, ESMA-Frage 1553 (kostenlose Weitergabe verzögerter Kurse darf nicht beschränkt werden). Direkt bei gettex laden geht
-     nicht, deren Bedingungen verbieten die Weitergabe.
-  2. Impressum und Datenschutzhinweis.
+- **Vor einer Freigabe für Fremde:** Impressum und Datenschutzhinweis. (Kurse: seit 30.12.2026 nur noch Quellen mit erlaubter Weitergabe. Rechtsgrundlage der Börsenkurse:
+  MiFIR Art. 13, ESMA-Frage 1553. Direkt bei gettex laden geht nicht, deren Bedingungen verbieten die Weitergabe.)
+- Ab 1.2.2027: `old_history()` in `fetch.py` und `grabOld()` in `index.html` entfernen.
 - Altersvorsorgedepot ab 1.1.2027 als eigene Art (Zulagen, Beiträge) sobald es Produkte und Exporte gibt.
-- Kein Live-Kürzel für Honeywell Aerospace (neu gelistet) – Kurs von Hand.
 - Dividenden und Verlauf aus Transaktionen nur für Trade Republic; Smartbroker+- und Comdirect-Umsatzimport fehlt (Beispieldateien nötig).
+- Neue ISIN nach Umfirmierung oder Umtausch: Verlauf nur über die Liste `SUCC` in `hist.py`.
 - Weitere Wünsche: Kauf/Verkauf buchen, Freistellungsauftrag/Steuer-Reiter, Alarm (Push/E-Mail), Kursdienst für andere Nutzer.
 - Actions laufen noch auf Node-20-Versionen (nur Warnungen).
