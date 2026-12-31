@@ -35,6 +35,8 @@ DEAD = ["US3682872078", "US8766292051"]
 # So lange bleibt der frühere Kursverlauf (vor September 2025) abrufbar, damit ihn jedes Gerät einmal sichern kann
 OLD_UNTIL = "2027-01-31"
 MAJOR = ("USD", "GBP", "CHF", "JPY", "CAD", "AUD", "HKD", "DKK", "SEK", "NOK")
+# Durch Barren gedeckte Coins, eine Unze je Stück. Sie werden auch nachts gehandelt und prüfen den laufenden Preis, wenn der Börsenkurs alt ist
+METAL = (("gold", "Gold", "XAU", 2, ("PAXG", "XAUT")), ("silver", "Silber", "XAG", 3, ("KAG",)))
 
 
 def previous() -> dict:
@@ -60,10 +62,11 @@ def ecb(old: dict) -> tuple[dict, str]:
         return old.get("fx") or {}, old.get("fxD") or ""
 
 
-def rates(old: dict, etc: dict | None = None, now: datetime | None = None) -> dict:
+def rates(old: dict, etc: dict | None = None, now: datetime | None = None, coin: dict | None = None) -> dict:
     """fx = Euro je Einheit Fremdwährung, fxD = Tag der EZB. Die laufenden Kurse gelten, wenn sie höchstens 3 % vom Kurs der EZB abweichen.
-    metal = Gold und Silber je Unze. Auch hier gilt der laufende Preis, solange er höchstens 4 % neben den Börsenkursen von Xetra-Gold und
-    Silber-ETC (etc) liegt. Der Silber-ETC wird zu selten gehandelt, sein letzter Kurs ist oft Stunden alt.
+    metal = Gold und Silber je Unze. Auch hier gilt der laufende Preis, solange er höchstens 5 % neben dem Börsenkurs von Xetra-Gold oder
+    Silber-ETC (etc) oder neben einem gedeckten Coin (coin) liegt. Der Börsenkurs allein reicht nicht: Er ist nachts und beim Silber oft auch
+    tagsüber Stunden alt, eine kräftige Bewegung sähe dann wie ein Fehler aus.
     fxc = Stand um 22 Uhr an den letzten Handelstagen, zum Schlusskurs der Wertpapiere passend. Damit stimmt „zum Vortag“ auch in Dollar."""
     fx, day = ecb(old)
     live = coins.rates()
@@ -74,14 +77,20 @@ def rates(old: dict, etc: dict | None = None, now: datetime | None = None) -> di
         say("notice", f"Laufende Wechselkurse: {len(good)} von {len(fx)}. Abstand zur EZB: " + ", ".join(f"{c} {off[c]:+.2%}" for c in MAJOR if c in off)
             + f". Gold {live.get('XAU', 0):.2f} € und Silber {live.get('XAG', 0):.3f} € je Unze, an der Börse {(etc or {}).get('gold', '–')} und {(etc or {}).get('silver', '–')}")
     fx = {**fx, **good}
-    spot = [live.get("XAU"), live.get("XAG")]
-    if all(spot) and (not etc or all(abs(x / etc[k] - 1) <= 0.04 for x, k in zip(spot, ("gold", "silver")))):
-        etc = {"gold": round(spot[0], 2), "silver": round(spot[1], 3), "d": t.strftime("%Y-%m-%d")}
-        good = {**good, "XAU": etc["gold"], "XAG": etc["silver"]}
+    metal, n = dict(etc or {}), 0
+    for k, name, c, dig, token in METAL:
+        px, ref = live.get(c), {**({"Börse": etc[k]} if etc else {}), **{s: coin[s][0] for s in token if s in (coin or {})}}
+        if px and (not ref or any(abs(px / v - 1) <= 0.05 for v in ref.values())):
+            metal[k] = good[c] = round(px, dig)
+            n += 1
+        elif px:
+            say("warning", f"{name}: Der laufende Preis von {px:.2f} € passt zu keinem Vergleichswert ({', '.join(f'{s} {v:.2f}' for s, v in ref.items())}). Es gilt der Börsenkurs.")
+    if n == len(METAL) or (n and not etc):
+        metal["d"] = t.strftime("%Y-%m-%d")
     close = dict(sorted((old.get("fxc") or {}).items())[-9:])
     if live and t.weekday() < 5 and 8 <= t.hour < 22:
         close[t.strftime("%Y-%m-%d")] = {c: good[c] for c in (*MAJOR, "XAU", "XAG") if c in good}
-    return {"fx": fx, "fxD": day, "fxc": close, **({"metal": etc} if etc else {})}
+    return {"fx": fx, "fxD": day, "fxc": close, **({"metal": metal} if metal else {})}
 
 
 def imprint() -> None:
@@ -131,8 +140,8 @@ def main() -> int:
     old_history()
     imprint()
     h, stale = history()
-    now, px = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), eu.prices()
-    payload = {"updated": now, "dead": DEAD, **px, **rates(previous(), px.get("metal")), **coins.coins(), **h}
+    now, px, coin = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), eu.prices(), coins.coins()
+    payload = {"updated": now, "dead": DEAD, **px, **rates(previous(), px.get("metal"), coin=coin.get("coins")), **coin, **h}
     (DATA / "market.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     say("notice", f"EZB vom {payload.get('fxD', '–')}, ein Dollar kostet {payload['fx'].get('USD', '–')} €. Gold {payload.get('metal', {}).get('gold', '–')} €, Silber {payload.get('metal', {}).get('silver', '–')} € je Unze. "
         f"Verlauf bis {(h.get('h') or {}).get('d', ['–'])[-1]}{', neuer Handelstag fehlt noch' if stale else ''}. market.json: {(DATA / 'market.json').stat().st_size // 1024} KB")

@@ -47,6 +47,8 @@ Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (
 - `scripts/coins.py` – die 1.000 größten Coins in Euro, Quelle CoinGecko, Schlüssel im GitHub-Secret `COINGECKO_KEY` (Tarif Demo, 10.000 Abrufe im Monat,
   gebraucht rund 5.000, nicht kommerziell). Schreibt `coins`/`coinsT` in `market.json`, das Cockpit findet sie über Kürzel oder Name (`coinKey()`).
   Von hier kommen auch die laufenden Wechselkurse und der Spotpreis von Gold und Silber (`rates()`, geprüft 30.12.2026 gegen gold.de und goldpreis.de: höchstens 0,2 % daneben).
+  Der Spotpreis gilt, wenn er höchstens 5 % neben dem Börsenkurs oder neben einem gedeckten Coin liegt (`METAL`: PAXG, XAUT, KAG). Der Börsenkurs allein reichte nicht: Am 31.12.2026 stieg
+  Silber über Nacht um 4,4 %, der richtige Preis wurde verworfen.
   Pflicht ist der Hinweis „Data provided by CoinGecko“ mit Link (Fußzeile).
 - `scripts/hist.py` – einmal je Handelstag nach 23 Uhr (`tageskurse.yml`): Tagesschlusskurse aller Werte ab 8.9.2025 von Sparcero (`/cgi/candles/`, je 100 Werte
   ein Abruf, rund 3.000 Abrufe und 80 MB), daraus Wochenreihe, letzte 90 Tage und Kennzahlen. Splits werden an Kurs **und** Umsatz erkannt (`is_split()`,
