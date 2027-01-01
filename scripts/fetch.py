@@ -4,7 +4,7 @@
   eu.py     Kurse aller Wertpapiere nach ISIN, dazu Indizes (Quelle Sparcero)
   coins.py  Krypto, Gold, Silber und laufende Wechselkurse (Quelle CoinGecko)
   hist.py   Verlauf und Kennzahlen: rechnet tageskurse.yml einmal je Handelstag, hier wird nur der Ordner verlauf/ übernommen
-Dazu kommen die Referenzkurse der EZB und die Angaben für das Impressum aus dem GitHub-Secret IMPRESSUM.
+Dazu kommen die Referenzkurse der EZB und die Angaben für das Impressum (imprint()).
 Ergebnis: site/data/market.json, site/data/anbieter.json, site/data/eu/ und site/data/h/.
 Es stehen keine Stückzahlen oder Beträge in diesen Dateien.
 """
@@ -93,14 +93,45 @@ def rates(old: dict, etc: dict | None = None, now: datetime | None = None, coin:
     return {"fx": fx, "fxD": day, "fxc": close, **({"metal": metal} if metal else {})}
 
 
+def keep(name: str) -> bytes | None:
+    """Datei von der veröffentlichten Seite, None = gibt es dort nicht. Ist sie nicht lesbar, bricht der Lauf ab, sonst wäre sie mit dem nächsten Stand gelöscht."""
+    if not os.environ.get("PAGES_URL"):
+        return None
+    for k in range(5):
+        try:
+            raw = eu.page(name)
+            json.loads(raw)
+            return raw
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            err = e
+        except Exception as e:  # noqa: BLE001
+            err = e
+        time.sleep(5 * (k + 1))
+    raise RuntimeError(f"{name} auf der Seite nicht lesbar: {type(err).__name__}: {err}")
+
+
+def typed() -> str:
+    """Eingabe „impressum“, wenn update.yml von Hand gestartet wurde. Gelesen aus der Ereignisdatei: Als Umgebungsvariable stünde sie im Protokoll des Laufs."""
+    try:
+        return str((json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")).get("inputs") or {}).get("impressum") or "").strip()
+    except (KeyError, OSError, ValueError):
+        return ""
+
+
 def imprint() -> None:
-    """Angaben für das Impressum aus dem Secret, eine je Zeile. So stehen sie auf der Seite, aber nicht für immer im öffentlichen Projektverlauf."""
-    rows = [x.strip() for x in os.environ.get("IMPRESSUM", "").replace("\\n", "\n").splitlines() if x.strip()]
+    """Angaben für das Impressum, eine je Zeile. Sie stehen auf der Seite, aber nicht für immer im öffentlichen Projektverlauf. Es gilt das Secret
+    IMPRESSUM, sonst die Eingabe beim Start von Hand (ein Minus löscht die Angaben). Eine Eingabe bleibt stehen (k): Jeder Lauf übernimmt sie von der Seite."""
+    secret, hand = os.environ.get("IMPRESSUM", "").strip(), typed()
+    rows = [x.strip() for x in re.split(r"[\n;]", (secret or hand).replace("\\n", "\n")) if x.strip(" -")]
     mail = next((m[0] for x in rows if (m := re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", x))), "")
-    rows = [x for x in rows if "@" not in x]
-    if len(rows) < 3:
-        say("warning", "Impressum unvollständig: Das Secret IMPRESSUM braucht mindestens drei Zeilen (Name, Straße, PLZ und Ort). Eine E-Mail-Adresse ist freiwillig.")
-    (DATA / "anbieter.json").write_text(json.dumps({"z": rows, "m": mail}, ensure_ascii=False), encoding="utf-8")
+    data = {"z": [x for x in rows if "@" not in x], "m": mail, **({"k": 1} if rows and not secret else {})}
+    if not secret and not hand and (raw := keep("anbieter.json")) and json.loads(raw).get("k"):
+        data = json.loads(raw)
+    if len(data["z"]) < 3:
+        say("warning", "Impressum unvollständig: Es braucht mindestens drei Zeilen (Name, Straße, PLZ und Ort), im Secret IMPRESSUM oder als Eingabe beim Start von Hand. Eine E-Mail-Adresse ist freiwillig.")
+    (DATA / "anbieter.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def history() -> tuple[dict, bool]:
@@ -115,24 +146,14 @@ def history() -> tuple[dict, bool]:
 
 
 def old_history() -> None:
-    """Früheren Kursverlauf von der Seite übernehmen. Gelingt das nicht, bricht der Lauf ab, sonst wäre er mit dem nächsten Stand gelöscht."""
+    """Früheren Kursverlauf von der Seite übernehmen."""
     if datetime.now(timezone.utc).strftime("%Y-%m-%d") > OLD_UNTIL or not os.environ.get("PAGES_URL"):
         return
-    for k in range(5):
-        try:
-            raw = eu.page("history.json")
-            json.loads(raw)
-            (DATA / "history.json").write_bytes(raw)
-            return
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                say("warning", "Der frühere Kursverlauf ist nicht mehr da.")
-                return
-            err = e
-        except Exception as e:  # noqa: BLE001
-            err = e
-        time.sleep(5 * (k + 1))
-    raise RuntimeError(f"Früherer Kursverlauf nicht lesbar: {type(err).__name__}: {err}")
+    raw = keep("history.json")
+    if raw:
+        (DATA / "history.json").write_bytes(raw)
+    else:
+        say("warning", "Der frühere Kursverlauf ist nicht mehr da.")
 
 
 def main() -> int:

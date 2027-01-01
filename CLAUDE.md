@@ -34,7 +34,7 @@ Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (
 
 - `scripts/fetch.py` – stellt bei jedem Lauf `site/data/` zusammen: ruft `eu.py` und `coins.py` auf, holt die Wechselkurse (`fx` = EUR je Einheit, tagsüber laufend
   von CoinGecko, wenn sie höchstens 3 % vom EZB-Kurs abweichen; `fxc` = Stand um 22 Uhr an den letzten Tagen für „zum Vortag“ in Dollar, `chgIn()`), schreibt
-  `anbieter.json` aus dem Secret `IMPRESSUM` und kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
+  `anbieter.json` (Impressum) und kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
 - `scripts/eu.py` – Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro, Quelle Sparcero (sammelt die 15 Minuten verzögerten
   Pflichtdaten der EU-Börsen), Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 70.000 Werte aus 78 Ländern.
   Zeilenformat der Sammeldatei: `{"ISIN":…,"prices":{Börse:{Währung:{p,t}}}}`, nur die letzten Handelstage. Ohne neuen Handel bleibt der letzte Kurs aus dem
@@ -100,7 +100,9 @@ Beispieldaten (`sample`), bis er „Eigene Daten“ antippt, etwas einträgt ode
 Weitere Schlüssel im Gerät: `dc_h` (alter Verlauf), `dc_bak` (Tag der letzten Sicherung), `dc_gh`/`dc_ghT` (Betreiber), `dc_saved`. „Alle Daten löschen“ entfernt alles mit `dc_`.
 Safari löscht Daten von Webseiten nach sieben Tagen ohne Nutzung, Apps auf dem Home-Bildschirm nicht. Darum der Hinweis oben im Reiter „Daten“ (`IOS`, `SAF`) und `keepData()`.
 
-**Impressum:** Name, Anschrift und freiwillig eine E-Mail stehen nur im GitHub-Secret `IMPRESSUM` (eine Angabe je Zeile), nie im Repo. `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie im Impressum.
+**Impressum:** Name, Anschrift und freiwillig eine E-Mail stehen nie im Repo, auch nicht in Commit-Texten oder Tests. `imprint()` in `fetch.py` schreibt sie nach `data/anbieter.json`, `who()` zeigt sie im Impressum.
+Zwei Wege: das GitHub-Secret `IMPRESSUM` (hat Vorrang, von hier aus nicht erreichbar) oder die Eingabe `impressum` beim Start von `update.yml` (`gh api -X POST repos/$R/actions/workflows/update.yml/dispatches`,
+Angaben mit `;` getrennt). Die Eingabe bleibt stehen: Jeder Lauf übernimmt sie von der veröffentlichten Seite (Merkmal `k`). Ändern = neu eingeben, löschen = `-` eingeben. Nie als Umgebungsvariable weiterreichen, die stünde im Protokoll.
 Im Datenschutztext steht nur der Name mit Link zum Impressum (`who(1)`), weil günstige Adressdienste die Nutzung dort verbieten (z. B. Flexdienst FlexStart).
 Pflicht nach § 18 Abs. 1 MStV (Name und Anschrift, sobald das Angebot nicht nur privat ist) und Art. 13 DSGVO (Kontakt). Ohne Wohnadresse gibt es zwei Wege: nur Familie und
 Freunde (kein Impressum nötig) oder die c/o-Adresse eines Dienstes, der förmliche Zustellungen annimmt. Letzteres ist höchstrichterlich nicht geklärt und Sache des Einzelfalls
@@ -188,7 +190,7 @@ Nach Umbauten Summen, Verlauf und Importe gegen die vorige Version vergleichen.
 
 ## Offen
 
-- **Freigabe für Fremde:** Es fehlt nur noch das Secret `IMPRESSUM`. Danach entscheiden, ob Suchmaschinen die Seite finden sollen (`<meta name="robots" content="noindex">`).
+- **Freigabe für Fremde:** Es fehlen nur noch die Angaben im Impressum (siehe Datenschutz). Danach entscheiden, ob Suchmaschinen die Seite finden sollen (`<meta name="robots" content="noindex">`).
   Kurse: seit 30.12.2026 nur Quellen mit erlaubter Weitergabe. Rechtsgrundlage der Börsenkurse: MiFIR Art. 13, ESMA-Frage 1553. Direkt bei gettex laden geht nicht,
   deren Bedingungen verbieten die Weitergabe. GitHub Pages: höchstens 100 GB im Monat (weiche Grenze), nicht für kommerzielle Angebote.
 - Import von Scalable Capital mit einer echten Datei prüfen. Consorsbank liefert nur die WKN, flatex keinen Export.
