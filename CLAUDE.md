@@ -33,7 +33,7 @@ Stand vor dem Umbau: Commit `69c0668` (`git show 69c0668:site/index.html`).
 Schlüssel für einen Wert ist überall die **ISIN**, bei Krypto `C:<Kürzel>` (`hk()`), dazu `XAU`, `XAG` (je Unze in Euro), `XAUUSD`, `XAGUSD` (in Dollar), `SPX`, `NDX`, `DAX`.
 
 - `scripts/fetch.py` – stellt bei jedem Lauf `site/data/` zusammen: ruft `eu.py` und `coins.py` auf, holt die Wechselkurse (`fx` = EUR je Einheit, tagsüber laufend
-  von CoinGecko, wenn sie höchstens 3 % vom EZB-Kurs abweichen; `fxc` = Stand um 22 Uhr an den letzten Tagen für „zum Vortag“ in Dollar, `chgIn()`), schreibt
+  von CoinGecko, wenn sie höchstens 3 % vom EZB-Kurs abweichen; `fxc` = Stand um 22 Uhr an den letzten Werktagen für „zum Vortag“ in Dollar, `chgIn()`; bei Gold und Silber ist der Vortag immer der Werktag davor, `preWd()`, weil sie auch am 24. und 31.12. gehandelt werden), schreibt
   `anbieter.json` (Impressum) und kopiert den fertigen Verlauf aus `verlauf/`. `dead` = vom Handel ausgeschlossen, Wert 0. Fällt eine Quelle aus, gilt der vorige Stand von der Seite.
 - `scripts/eu.py` – Kurse für alle in Deutschland gehandelten Wertpapiere nach ISIN, in Euro, Quelle Sparcero (sammelt die 15 Minuten verzögerten
   Pflichtdaten der EU-Börsen), Schlüssel im GitHub-Secret `SPARCERO_KEY`. Rund 70.000 Werte aus 78 Ländern.

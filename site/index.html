@@ -337,10 +337,12 @@ function pxOf(k){if(k.startsWith('C:')){const c=MD.coins?.[k.slice(2)];return c?
    letzten Handelstag (MD.h.fx), g bringt sie auf den heutigen. So stimmt der Abstand zur 200-Tage-Linie mit anderen Seiten überein.
    Auch die Kurve läuft in der Heimatwährung, sonst passt sie nicht zur Linie. */
 const homeCur=k=>{const c=ISINR.test(k)?LC[k.slice(0,2)]:'',h=c==='CNY'?'HKD':c;return ok(MD.h?.fx?.[h])&&ok(rate(h))?h:'EUR'};
+/* Werktag vor t. Gold und Silber werden auch gehandelt, wenn die deutschen Börsen zu haben (etwa am 31.12.). Ihr Vortag ist deshalb der Werktag davor, nicht der letzte Börsentag. */
+const preWd=t=>{const x=new Date(t+'T12:00:00Z');if(isNaN(x))return '';do x.setUTCDate(x.getUTCDate()-1);while(x.getUTCDay()%6===0);return x.toISOString().slice(0,10)};
 function ind(k){const h=H[k],q=pxOf(k||'');if(!h)return q?{px:q[0],d:q[1]}:{};const hc=homeCur(k),now=rate(hc),g=hc==='EUR'?1:now/MD.h.fx[hc],F=hc==='EUR'?null:MD.h.fxd?.[hc],[w,d]=h,m=h[2].map((v,i)=>i===2||!ok(v)?v:v*g),D=MD.h?.d||[],
     last=D[D.length-1],o=D.length-d.length,px=q?q[0]:d[d.length-1]??w[w.length-1],dt=q?q[1]:last,sp=F?d.map((v,i)=>v/F[o+i]*now):d;
-  let j=D.length-1;while(j>=0&&D[j]>=dt)j--;const pre=MD.fxc[D[j]]||{},met=/^XA[UG]/.test(k),prev=!met?d[j-o]:k.length>3?pre[k.slice(0,3)]/pre.USD:pre[k];
-  return{px,d:dt,hc,prev,pd:D[j],chg:ok(prev)&&prev?px/prev-1:null,sma50:m[0],sma200:m[1],rsi:m[2],hi52:Math.max(m[3],px),lo52:Math.min(m[4],px),spark:d.length?(dt>last?[...sp,px]:sp):w.slice(-26)}}
+  let j=D.length-1;while(j>=0&&D[j]>=dt)j--;const met=/^XA[UG]/.test(k),pd=met?preWd(dt):D[j],pre=MD.fxc[pd]||{},prev=!met?d[j-o]:k.length>3?pre[k.slice(0,3)]/pre.USD:pre[k];
+  return{px,d:dt,hc,prev,pd,chg:ok(prev)&&prev?px/prev-1:null,sma50:m[0],sma200:m[1],rsi:m[2],hi52:Math.max(m[3],px),lo52:Math.min(m[4],px),spark:d.length?(dt>last?[...sp,px]:sp):w.slice(-26)}}
 /* Veränderung zum Vortag in der Währung c. Der Vortag zählt mit dem Wechselkurs um 22 Uhr (MD.fxc). Fehlt der, bleibt die Veränderung leer:
    Mit dem Mittagskurs der EZB läge sie leicht um einen halben Punkt daneben. Dasselbe gilt für den Vortag von Gold und Silber. */
 function chgIn(i,c){c=c==='GBX'?'GBP':c;if(!c||c==='EUR')return i.chg;const r=rate(c),p=MD.fxc[i.pd]?.[c];return ok(i.prev)&&ok(r)&&ok(p)?(i.px/r)/(i.prev/p)-1:null}
