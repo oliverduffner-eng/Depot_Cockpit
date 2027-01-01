@@ -93,8 +93,9 @@ def rates(old: dict, etc: dict | None = None, now: datetime | None = None, coin:
     return {"fx": fx, "fxD": day, "fxc": close, **({"metal": metal} if metal else {})}
 
 
-def keep(name: str) -> bytes | None:
-    """Datei von der veröffentlichten Seite, None = gibt es dort nicht. Ist sie nicht lesbar, bricht der Lauf ab, sonst wäre sie mit dem nächsten Stand gelöscht."""
+def keep(name: str, sure: bool = False) -> bytes | None:
+    """Datei von der veröffentlichten Seite, None = gibt es dort nicht (sure: erst nach mehreren Versuchen glauben). Ist sie nicht lesbar, bricht der Lauf ab,
+    sonst wäre sie mit dem nächsten Stand gelöscht."""
     if not os.environ.get("PAGES_URL"):
         return None
     for k in range(5):
@@ -103,7 +104,7 @@ def keep(name: str) -> bytes | None:
             json.loads(raw)
             return raw
         except urllib.error.HTTPError as e:
-            if e.code == 404:
+            if e.code == 404 and (not sure or k == 4):
                 return None
             err = e
         except Exception as e:  # noqa: BLE001
@@ -127,7 +128,7 @@ def imprint() -> None:
     rows = [x.strip() for x in re.split(r"[\n;]", (secret or hand).replace("\\n", "\n")) if x.strip(" -")]
     mail = next((m[0] for x in rows if (m := re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", x))), "")
     data = {"z": [x for x in rows if "@" not in x], "m": mail, **({"k": 1} if rows and not secret else {})}
-    if not secret and not hand and (raw := keep("anbieter.json")) and json.loads(raw).get("k"):
+    if not secret and not hand and (raw := keep("anbieter.json", sure=True)) and json.loads(raw).get("k"):
         data = json.loads(raw)
     if len(data["z"]) < 3:
         say("warning", "Impressum unvollständig: Es braucht mindestens drei Zeilen (Name, Straße, PLZ und Ort), im Secret IMPRESSUM oder als Eingabe beim Start von Hand. Eine E-Mail-Adresse ist freiwillig.")

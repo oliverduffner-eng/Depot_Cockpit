@@ -190,7 +190,7 @@ Nach Umbauten Summen, Verlauf und Importe gegen die vorige Version vergleichen.
 
 ## Offen
 
-- **Freigabe für Fremde:** Es fehlen nur noch die Angaben im Impressum (siehe Datenschutz). Danach entscheiden, ob Suchmaschinen die Seite finden sollen (`<meta name="robots" content="noindex">`).
+- **Freigabe für Fremde:** Das Impressum steht seit 1.1.2027. Für Suchmaschinen bleibt die Seite gesperrt (`<meta name="robots" content="noindex">`), auch wegen der Anschrift. Nur auf Wunsch aufheben.
   Kurse: seit 30.12.2026 nur Quellen mit erlaubter Weitergabe. Rechtsgrundlage der Börsenkurse: MiFIR Art. 13, ESMA-Frage 1553. Direkt bei gettex laden geht nicht,
   deren Bedingungen verbieten die Weitergabe. GitHub Pages: höchstens 100 GB im Monat (weiche Grenze), nicht für kommerzielle Angebote.
 - Import von Scalable Capital mit einer echten Datei prüfen. Consorsbank liefert nur die WKN, flatex keinen Export.
